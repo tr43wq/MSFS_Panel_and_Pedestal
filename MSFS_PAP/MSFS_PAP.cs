@@ -3788,7 +3788,7 @@ static class Vars
         {"ECP_DOOR", "L:A32NX_ECP_LIGHT_DOOR", "number"}, {"ECP_BRAKES", "L:A32NX_ECP_LIGHT_BRAKES", "number"},
         {"ECP_FLT_CTL", "L:A32NX_ECP_LIGHT_FLT_CTL", "number"},
     };
-    public const int Count = 72;
+    public const int Count = 73;   // the rows of List (AppInit checks it): raise it with a row added
 }
 
 [StructLayout(LayoutKind.Sequential)]
