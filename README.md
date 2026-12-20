@@ -1,5 +1,10 @@
 # MSFS_Panel_and_Pedestal
 
+![MSFS_PAP A320 패널 / A320 panel](docs/screenshot.png)
+
+A320 패널 전체 화면: 팝업 디스플레이 4개(PFD, ND, E/WD, SD), 오버헤드 띠, 스로틀 영역  
+The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), the overhead strip and the control column
+
 [한국어](#한국어) · [English](#english)
 
 ## 한국어
