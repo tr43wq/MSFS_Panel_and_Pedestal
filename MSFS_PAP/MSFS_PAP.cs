@@ -1905,8 +1905,8 @@ static partial class Pedestal
     const float OX = PanelForm.PED_X;
     // geometry shared with A320Art (art: control column)
     const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426, THR_REV_Y = 500, THR_REV_TLA = -20;
-    const float SB_X = 398, SB_Y0 = 598, SB_LEN = 124, FL_X = 584, FL_Y0 = 598, FL_STEP = 31;
-    const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040, PB_X = 220, PB_Y = 740, PB_KNOB = 120, BG_X = 498, BG_Y = 1010, BG_R = 44;
+    const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172, FL_X = 584, FL_Y0 = 598, FL_STEP = 43;
+    const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040, PB_X = 220, PB_Y = 760, PB_KNOB = 120, BG_X = 498, BG_Y = 1010, BG_R = 44;
     const float RUD_X = 92, RUD_Y = 580, RK_X = 242, RK_Y = 604, RK_R = 26, RK_S = 60, RK_TURN = 35;
     const float RAD_Y = 846, RAD_H = 40, RAD_W = 110, RAD_ACT_X = 76, RAD_STBY_X = 248, RAD_SW_X = 162, RAD_SW_W = 48;
     const float RMP_KW = 60, RMP_KH = 30, RMP_X0 = 52, RMP_DX = 73, RMP_Y1 = 916, RMP_Y2 = 962;
@@ -1914,9 +1914,9 @@ static partial class Pedestal
     internal const float NAV_KW = 42, NAV_X0 = 42, NAV_DX = 48, RMP_Y3 = 1026;
     // section 2, left of the parking brake: the TCAS panel's TRAFFIC selector (THRT, ALL, ABV, BLW): centre, the
     // pointer knob's size, the angles of its positions (degrees clockwise from up)
-    internal const float TFC_X = 85, TFC_Y = 750, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
-    // the transponder (XPDR) code window under the speed brake and flaps: centre x, top, width, height
-    internal const float XP_X = 507, XP_Y = 746, XP_W = 130, XP_H = 40;
+    internal const float TFC_X = 85, TFC_Y = 764, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
+    // the transponder (XPDR) code window over the TRAFFIC selector, its legend above it: centre x, top, width, height
+    internal const float XP_X = 85, XP_Y = 668, XP_W = 110, XP_H = 40;
     internal static readonly float[] TfcAngles = { -75, -28, 28, 75 };
     internal static readonly string[] TfcLabels = { "THRT", "ALL", "ABV", "BLW" };
     const float LG_Y = 846, LG_H = 32, LG_W = 62, AB_Y = 916, AB_H = 30;
@@ -2236,7 +2236,7 @@ static partial class Pedestal
 //   RMP windows     a click on ACTIVE or STBY/CRS lets a frequency be typed: digits, Backspace, Enter sets it on
 //                   the VHF shown, Esc or a click elsewhere drops it; for VOR, ILS and ADF only STBY/CRS (the
 //                   standby frequency, or the course while it shows C-ddd; ADF in kHz with a point)
-//   XPDR window     the transponder code under the speed brake and flaps; a click lets a squawk be typed as into
+//   XPDR window     the transponder code, over the TRAFFIC selector; a click lets a squawk be typed as into
 //                   an RMP window (four digits 0 .. 7), and Enter sets it: XPNDR_SET with the code as BCO16
 //   A/THR lamp      A32NX.FCU_ATHR_PUSH, as the FCU's A/THR button; lit while A/THR is engaged (armed or active)
 // Positions are in ped_base units of the panel that was grabbed (the column's own coordinates).
@@ -2297,6 +2297,7 @@ static partial class Pedestal
         {
             if (In(p, RUD_X - 64, RUD_Y - 2, RUD_X + 64, RUD_Y + 50)) return Ctl.RudderTrim;   // the number (a button)
             if (In(p, RK_X - 66, RUD_Y - 4, RK_X + 70, RUD_Y + 52)) return Ctl.RudKnob;   // the knob, NOSE L and NOSE R
+            if (In(p, XP_X - XP_W / 2 - 3, XP_Y - 3, XP_X + XP_W / 2 + 3, XP_Y + XP_H + 3)) return Ctl.Xpdr;   // over TRAFFIC
             if (Dist(p, TFC_X, TFC_Y) <= TK_S / 2 + 8 || TrafficAt(p) >= 0) return Ctl.TcasTraffic;   // the knob and its legends
             if (Dist(p, PB_X, PB_Y) <= PB_KNOB / 2 + 6 && p.Y > RUD_Y + 62) return Ctl.ParkBrake;
             double h = Val(v, "SPLR_HANDLE");
@@ -2306,7 +2307,6 @@ static partial class Pedestal
             if (h < 0.05 && In(p, SB_X - 44, SB_Y0 + 3, SB_X - 16, SB_Y0 + 127)) return Ctl.SbArmed;
             float fy = (float)(FL_Y0 + Clamp(Math.Round(Val(v, "FLAPS_HANDLE")), 0, 4) * FL_STEP);
             if (Math.Abs(p.X - FL_X) <= 40 && Math.Abs(p.Y - fy) <= 18) return Ctl.Flaps;
-            if (In(p, XP_X - XP_W / 2 - 3, XP_Y - 3, XP_X + XP_W / 2 + 3, XP_Y + XP_H + 3)) return Ctl.Xpdr;
         }
         else
         {
@@ -4556,15 +4556,16 @@ static partial class A320Art
     // speed brake / flaps and 3 RMP 1 | gear / autobrake / brake pressure
     public const float S1_Y = 8, S1_H = 524, S2_Y = 540, S2_H = 262, S3_Y = 810, S3_H = 262;
     public const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426;   // y(tla) = THR_Y0 - tla * THR_K
-    public const float SB_X = 398, SB_Y0 = 598, SB_LEN = 124;                  // y = SB_Y0 + handle * SB_LEN
-    public const float FL_X = 584, FL_Y0 = 598, FL_STEP = 31;                  // y = FL_Y0 + index * FL_STEP
+    public const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172;                  // y = SB_Y0 + handle * SB_LEN
+    public const float FL_X = 584, FL_Y0 = 598, FL_STEP = 43;                  // y = FL_Y0 + index * FL_STEP
     public const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040;
     // section 2 left: rudder trim LCD (centre x, top) and its knob (centre, seat radius, image size, turn while
     // held), parking brake dial (centre). The parking brake knob image is drawn at PB_KNOB_ART and shown at
     // PB_KNOB; its needle tip reaches the dial ticks at that size.
     public const float RUD_X = 92, RUD_Y = 580, RK_X = 242, RK_Y = 604, RK_R = 26, RK_S = 60, RK_TURN = 35;
-    // Left of it, below its legend, the TCAS panel's TRAFFIC selector (Pedestal places it).
-    public const float PB_X = 220, PB_Y = 740, PB_DIAL_R = 65, PB_KNOB = 120, PB_KNOB_ART = 150;
+    // Left of it the transponder (XPDR) code window and under that the TCAS panel's TRAFFIC selector (Pedestal
+    // places both); the parking brake's legend is above its dial.
+    public const float PB_X = 220, PB_Y = 760, PB_DIAL_R = 65, PB_KNOB = 120, PB_KNOB_ART = 150;
     // section 3 left: RMP 1's windows side by side (top, height, width, centres x) with the transfer key between
     // them (centre x, width), and its keys (height; Pedestal.RmpKeyX / Y / W place them)
     public const float RAD_Y = 846, RAD_H = 40, RAD_W = 110, RAD_ACT_X = 76, RAD_STBY_X = 248, RAD_SW_X = 162, RAD_SW_W = 48;
@@ -4840,9 +4841,12 @@ static partial class A320Art
         Text(g, "NOSE", RK_X - 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "L", RK_X - 50, RUD_Y + 32, 12, Engrave, 1);
         Text(g, "NOSE", RK_X + 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "R", RK_X + 50, RUD_Y + 32, 12, Engrave, 1);
         Line(g, Engrave, 1.5f, 28, RUD_Y + 60, 300, RUD_Y + 60);
-        // legend left of the dial (no room above it here)
-        Text(g, "PARKING BRK", 80, RUD_Y + 78, 18, Engrave, 1);
-        Text(g, "PULL & TURN", 80, RUD_Y + 98, 12, Engrave, 1);
+        // XPDR, the transponder code window (Pedestal writes the code), where the parking brake's legend was; that
+        // legend above its dial
+        Text(g, "XPDR", Pedestal.XP_X, Pedestal.XP_Y - 12, 15, Engrave, 1);
+        Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
+        Text(g, "PARKING BRK", PB_X + 12, RUD_Y + 76, 18, Engrave, 1);
+        Text(g, "PULL & TURN", PB_X + 12, RUD_Y + 95, 12, Engrave, 1);
         // dial: OFF at 0 deg (up), ON at 90 deg (right)
         ArcDeg(g, Engrave, 2, PB_X, PB_Y, PB_DIAL_R, 0, 90);
         RadTick(g, White, 4, PB_X, PB_Y, 0, PB_DIAL_R - 6, PB_DIAL_R + 10);
@@ -4874,9 +4878,6 @@ static partial class A320Art
             Line(g, Engrave, 2, FL_X - 32, y, FL_X - 20, y);
             Text(g, flL[i], FL_X - 36, y, 15, Engrave, 2);
         }
-        // under both: the transponder code window (Pedestal writes the code), XPDR left of it
-        Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
-        Text(g, "XPDR", Pedestal.XP_X - Pedestal.XP_W / 2 - 12, Pedestal.XP_Y + Pedestal.XP_H / 2, 18, Engrave, 2);
 
         // ===== section 3: RMP 1 (left) | gear, autobrake, brake pressure
         PanelBox(g, 8, S3_Y, 624, S3_H, Panel);

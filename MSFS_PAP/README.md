@@ -39,7 +39,7 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
   줍니다. 전환 키는 대기 주파수를 튜닝하고(VOR 1, ILS(양쪽 RMP가 모두 NAV일 때), ADF 1) 이어서 코스(C-ddd)를
   보여 주며, 다음 전환 때 그 코스가 설정됩니다. GLS와 MLS는 A32NX처럼 808.080을 표시합니다.
 - 주파수 창을 클릭하면 보이는 VHF의 주파수를 입력할 수 있습니다(VOR, ILS, ADF는 대기 주파수, 코스가 보이는
-  동안은 코스). 스피드 브레이크와 플랩 아래의 XPDR 창도 같은 방식으로, 클릭해서 스쿽 코드 네 자리(0~7)를
+  동안은 코스). TRAFFIC 선택기 위의 XPDR 창도 같은 방식으로, 클릭해서 스쿽 코드 네 자리(0~7)를
   입력하고 Enter를 누르면 설정됩니다(8, 9는 받지 않고 빨간색으로 표시).
 - 러더 트림: 숫자 오른쪽의 노브는 누르고 있는 동안 NOSE L 또는 NOSE R로 돌리고(좌우로 끌거나 NOSE L / NOSE R
   위에서 마우스를 누르고 있기), 놓으면 제자리로 돌아옵니다. 숫자(버튼)를 클릭하면 트림이 0으로 돌아갑니다.
@@ -132,7 +132,7 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   the A32NX), then VOR / ILS / ADF show their frequencies; the transfer key tunes the standby one (VOR 1, ILS (with
   NAV on both RMPs), ADF 1) and then shows the course (C-ddd), which the next transfer sets. GLS and MLS show
   808.080, as in the A32NX. A click on a window lets a frequency be typed for the VHF shown (for VOR, ILS and ADF
-  the standby one, or the course while it is shown). The XPDR window under the speed brake and flaps works the
+  the standby one, or the course while it is shown). The XPDR window over the TRAFFIC selector works the
   same way: a click, a squawk of four digits 0 .. 7 (8 and 9 are not taken and show red), Enter sets it. The
   rudder trim knob right of its number turns NOSE L or
   NOSE R while held (drag it left or right, or hold the mouse down on NOSE L / NOSE R) and springs back when let
