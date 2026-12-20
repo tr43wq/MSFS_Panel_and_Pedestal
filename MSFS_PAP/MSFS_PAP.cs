@@ -4845,8 +4845,7 @@ static partial class A320Art
         // legend above its dial
         Text(g, "XPDR", Pedestal.XP_X, Pedestal.XP_Y - 12, 15, Engrave, 1);
         Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
-        Text(g, "PARKING BRK", PB_X + 12, RUD_Y + 76, 18, Engrave, 1);
-        Text(g, "PULL & TURN", PB_X + 12, RUD_Y + 95, 12, Engrave, 1);
+        Text(g, "PARKING BRK", PB_X + 12, RUD_Y + 82, 18, Engrave, 1);
         // dial: OFF at 0 deg (up), ON at 90 deg (right)
         ArcDeg(g, Engrave, 2, PB_X, PB_Y, PB_DIAL_R, 0, 90);
         RadTick(g, White, 4, PB_X, PB_Y, 0, PB_DIAL_R - 6, PB_DIAL_R + 10);
