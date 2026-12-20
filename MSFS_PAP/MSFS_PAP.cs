@@ -1914,7 +1914,7 @@ static partial class Pedestal
     internal const float NAV_KW = 42, NAV_X0 = 42, NAV_DX = 48, RMP_Y3 = 1026;
     // section 2, left of the parking brake: the TCAS panel's TRAFFIC selector (THRT, ALL, ABV, BLW): centre, the
     // pointer knob's size, the angles of its positions (degrees clockwise from up)
-    internal const float TFC_X = 85, TFC_Y = 750, TK_S = 30;
+    internal const float TFC_X = 85, TFC_Y = 750, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
     internal static readonly float[] TfcAngles = { -75, -28, 28, 75 };
     internal static readonly string[] TfcLabels = { "THRT", "ALL", "ABV", "BLW" };
     const float LG_Y = 846, LG_H = 32, LG_W = 62, AB_Y = 916, AB_H = 30;
@@ -2073,6 +2073,7 @@ static partial class Pedestal
         string word = "ARMED";
         for (int i = 0; i < word.Length; i++)
             p.Text(word[i].ToString(), OX + SB_X - 41, SB_Y0 + 8 + i * 23, 22, 22, 19, armed ? Green : DarkGreen, 1);
+        if (active == Ctl.SbArmed) p.Frame(OX + SB_X - 40, SB_Y0 + 7, 20, 116, 3, Color.FromArgb(90, 255, 255, 255), 2, false);   // held down
         // flaps
         p.Img("flap_handle", OX + FL_X - 38, (float)(FL_Y0 - 16 + Clamp(Math.Round(p.N("FLAPS_HANDLE")), 0, 4) * FL_STEP), 76, 32);
         // rudder trim
@@ -2097,7 +2098,7 @@ static partial class Pedestal
         for (int i = 0; i < TfcAngles.Length; i++)
             if (Math.Abs(a - TfcAngles[i]) <= 22 && (best < 0 || Math.Abs(a - TfcAngles[i]) < Math.Abs(a - TfcAngles[best]))) best = i;
         // past the legend: a legend beside the knob reaches further than one above it
-        if (best >= 0 && d > (Math.Abs(TfcAngles[best]) >= 60 ? 52 : 40)) return -1;
+        if (best >= 0 && d > TK_S / 2 + (Math.Abs(TfcAngles[best]) >= 60 ? 54 : 32)) return -1;
         return best;
     }
 
@@ -2206,7 +2207,8 @@ static partial class Pedestal
 //   pitch trim      AXIS_ELEV_TRIM_SET from the trim wheel percentage (0 % = 4 DN .. 100 % = 13.5 UP)
 //   ENG MASTER      FUELSYSTEM_VALVE_OPEN / CLOSE, valve 1 / 2, on the square ON / OFF lamp: a click turns the
 //                   engine on, only a double click turns it off (a stray click must not shut one down)
-//   speed brake     SPOILERS_SET 0 .. 16384, armed above RET with SPOILERS_ARM_ON / OFF
+//   speed brake     SPOILERS_SET 0 .. 16384, armed above RET with SPOILERS_ARM_ON / OFF; with the lever at RET a
+//                   click on the ARMED light arms or disarms (SPOILERS_ARM_ON / OFF)
 //   flaps           FLAPS_INCR / FLAPS_DECR, one per notch
 //   rudder trim     the knob right of the number, dragged left or right or held down on NOSE L / NOSE R, turns
 //                   that way while held and springs back when let go: RUDDER_TRIM_LEFT / RIGHT repeated meanwhile;
@@ -2232,7 +2234,7 @@ static partial class Pedestal
 
 static partial class Pedestal
 {
-    enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
+    enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, SbArmed, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
 
     static Ctl active = Ctl.None;
     static PointF grabAt;                 // where the control was grabbed
@@ -2286,11 +2288,13 @@ static partial class Pedestal
         {
             if (In(p, RUD_X - 64, RUD_Y - 2, RUD_X + 64, RUD_Y + 50)) return Ctl.RudderTrim;   // the number (a button)
             if (In(p, RK_X - 66, RUD_Y - 4, RK_X + 70, RUD_Y + 52)) return Ctl.RudKnob;   // the knob, NOSE L and NOSE R
-            if (Dist(p, TFC_X, TFC_Y) <= 25 || TrafficAt(p) >= 0) return Ctl.TcasTraffic;   // the knob and its legends
+            if (Dist(p, TFC_X, TFC_Y) <= TK_S / 2 + 8 || TrafficAt(p) >= 0) return Ctl.TcasTraffic;   // the knob and its legends
             if (Dist(p, PB_X, PB_Y) <= PB_KNOB / 2 + 6 && p.Y > RUD_Y + 62) return Ctl.ParkBrake;
             double h = Val(v, "SPLR_HANDLE");
             float sy = (float)(SB_Y0 + Clamp(h, 0, 1) * SB_LEN - (Val(v, "SPLR_ARMED") > 0.5 && h < 0.05 ? 8 : 0));
             if (Math.Abs(p.X - SB_X) <= 36 && Math.Abs(p.Y - sy) <= 18) return Ctl.SpeedBrake;
+            // the ARMED light (A320Art draws it at SB_X - 41, SB_Y0 + 6, 22 x 118), a button while the lever is at RET
+            if (h < 0.05 && In(p, SB_X - 44, SB_Y0 + 3, SB_X - 16, SB_Y0 + 127)) return Ctl.SbArmed;
             float fy = (float)(FL_Y0 + Clamp(Math.Round(Val(v, "FLAPS_HANDLE")), 0, 4) * FL_STEP);
             if (Math.Abs(p.X - FL_X) <= 40 && Math.Abs(p.Y - fy) <= 18) return Ctl.Flaps;
         }
@@ -2322,7 +2326,7 @@ static partial class Pedestal
             case Ctl.ModeKnob: case Ctl.RudKnob: case Ctl.ParkBrake: case Ctl.TcasTraffic: return Cursors.SizeWE;
             case Ctl.RmpVhf1: case Ctl.RmpVhf2: case Ctl.RmpVhf3: case Ctl.RmpLoad: case Ctl.RmpHf1: case Ctl.RmpHf2: case Ctl.RmpAm:
             case Ctl.RmpNav: case Ctl.RmpVor: case Ctl.RmpIls: case Ctl.RmpGls: case Ctl.RmpMls: case Ctl.RmpAdf:
-            case Ctl.BrkFan:
+            case Ctl.BrkFan: case Ctl.SbArmed:
             case Ctl.RudderTrim: case Ctl.ComSwap: case Ctl.AbLo: case Ctl.AbMed: case Ctl.AbMax: case Ctl.SyncLamp: case Ctl.AthrLamp:
             case Ctl.Master1: case Ctl.Master2: return Cursors.Hand;
             case Ctl.ComAct: case Ctl.ComStby: return Cursors.IBeam;
@@ -2489,6 +2493,12 @@ static partial class Pedestal
         else if (c == Ctl.RmpNav) Sim.AppRmp("NAV", 0);
         else if (c >= Ctl.RmpVor && c <= Ctl.RmpAdf) Sim.AppRmp("NAVMODE", 6 + (c - Ctl.RmpVor));   // VOR 6 .. ADF 10
         else if (c == Ctl.BrkFan) Sim.AppSend(Sim.BrkFanVar, Val(startValues, "BRK_FAN") > 0.5 ? 0 : 1);
+        else if (c == Ctl.SbArmed)
+        {
+            // as pulling the lever up at RET (DragControl): armed with the handle kept at RET; or disarmed
+            if (Val(startValues, "SPLR_ARMED") > 0.5) Sim.AppSend("SPOILERS_ARM_OFF", 0);
+            else { Sim.AppSend("SPOILERS_ARM_ON", 0); Sim.AppSend("SPOILERS_SET", 0); }
+        }
         else if (c >= Ctl.RmpHf1 && c <= Ctl.RmpAm) Sim.AppTrace(c + ": inoperative");
         else if (c == Ctl.RudderTrim)
         {
@@ -5008,29 +5018,29 @@ static partial class A320Art
     {
         float r = Pedestal.TK_S / 2;
         using (SolidBrush s = Br(Color.FromArgb(255, 24, 26, 30))) g.FillEllipse(s, cx - r, cy - r, 2 * r, 2 * r);
-        using (Pen e = P(PanelEdge, 1.5f)) g.DrawEllipse(e, cx - r, cy - r, 2 * r, 2 * r);
+        using (Pen e = P(PanelEdge, 2f)) g.DrawEllipse(e, cx - r, cy - r, 2 * r, 2 * r);
         for (int i = 0; i < angles.Length; i++)
         {
-            RadTick(g, Engrave, 1.5f, cx, cy, angles[i], r + 1, r + 5);
+            RadTick(g, Engrave, 2f, cx, cy, angles[i], r + 1, r + 7);
             bool side = Math.Abs(angles[i]) >= 60;
-            PointF a = Pol(cx, cy, angles[i], side ? r + 7 : r + 13);
-            Text(g, labels[i], a.X, a.Y, 11, Engrave, side ? (angles[i] < 0 ? 2 : 0) : 1);
+            PointF a = Pol(cx, cy, angles[i], side ? r + 10 : r + 19);
+            Text(g, labels[i], a.X, a.Y, 15, Engrave, side ? (angles[i] < 0 ? 2 : 0) : 1);
         }
     }
 
     // the TRAFFIC selector's pointer knob (Pedestal turns it to the position)
     static void TcasKnob()
     {
-        float S = Pedestal.TK_S, c = S / 2;
+        float S = Pedestal.TK_S, c = S / 2, f = S / 30;   // drawn for a 30 knob, scaled to TK_S
         Bitmap b = Bmp(S, S); Graphics g = Gfx(b);
-        using (SolidBrush s = Br(Color.FromArgb(255, 120, 126, 134))) g.FillEllipse(s, c - 9, c - 9, 18, 18);
-        using (GraphicsPath p = Rounded(c - 5, c - 13, 10, 26, 4.5f))
+        using (SolidBrush s = Br(Color.FromArgb(255, 120, 126, 134))) g.FillEllipse(s, c - 9 * f, c - 9 * f, 18 * f, 18 * f);
+        using (GraphicsPath p = Rounded(c - 5 * f, c - 13 * f, 10 * f, 26 * f, 4.5f * f))
         {
             using (SolidBrush s = Br(Color.FromArgb(255, 22, 24, 28))) g.FillPath(s, p);
-            using (Pen e = P(Color.FromArgb(255, 200, 204, 210), 1.2f)) g.DrawPath(e, p);
+            using (Pen e = P(Color.FromArgb(255, 200, 204, 210), 1.2f * f)) g.DrawPath(e, p);
         }
-        Line(g, White, 2, c, c + 2, c, c - 10);
-        Tri(g, White, c, c - 14, c - 3.5f, c - 9, c + 3.5f, c - 9);
+        Line(g, White, 2 * f, c, c + 2 * f, c, c - 10 * f);
+        Tri(g, White, c, c - 14 * f, c - 3.5f * f, c - 9 * f, c + 3.5f * f, c - 9 * f);
         Save(g, b, "tcas_knob");
     }
 

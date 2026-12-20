@@ -31,7 +31,7 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
   - RMP 1, 랜딩 기어, 오토브레이크, 브레이크 압력계, BRK FAN, A/SKID & N/W STRG
 - BRK FAN은 키(클릭, HOT과 ON은 실제 패널처럼 켜짐)이고, A/SKID & N/W STRG는 위로(ON)·아래로(OFF) 끄는
   스위치입니다. TRAFFIC(THRT / ALL / ABV / BLW)은 좌우로 끌면 돌아가고, 위치 글자를 클릭하면 그 위치로 바로
-  갑니다.
+  갑니다. 스피드 브레이크 레버가 RET(0)에 있을 때 ARMED 표시등을 클릭하면 ARMED가 켜지고 꺼집니다.
 - RMP 1: ACTIVE와 STBY/CRS 창이 나란히 있고 그 사이에 전환 키, 아래에 키들이 있습니다. VHF 1 / 2 / 3은 보여 줄
   VHF를 고르고(A32NX의 RMP 1도 그렇게 설정), LOAD는 ATSU가 제안하는 주파수를 불러오며, HF 1, HF 2, AM은
   동작하지 않습니다(A32NX와 같음). SEL은 실제 패널처럼 켜집니다.
@@ -122,7 +122,8 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   pitch trim wheels; rudder trim, parking brake, the TCAS panel's TRAFFIC selector, speed brake and flaps; RMP 1,
   landing gear, autobrake, brake pressure, BRK FAN and A/SKID & N/W STRG. BRK FAN is a key (a click; HOT and ON
   light as on the panel), A/SKID & N/W STRG a switch dragged up (ON) or down (OFF). TRAFFIC (THRT / ALL / ABV /
-  BLW) turns when dragged left or right, or straight to a position when its legend is clicked. RMP 1 shows ACTIVE
+  BLW) turns when dragged left or right, or straight to a position when its legend is clicked. With the speed brake
+  lever at RET (0), a click on its ARMED light arms or disarms the spoilers. RMP 1 shows ACTIVE
   and STBY/CRS side by side with the transfer key between them, and its keys under them: VHF 1 / 2 / 3 pick the
   VHF it shows (and set the A32NX's RMP 1 to it), LOAD loads the frequency the ATSU offers, HF 1, HF 2 and AM do
   nothing (as in the A32NX); SEL lights as on the panel. STBY NAV: NAV hands the navaids' tuning to the RMP (as in
