@@ -1,3 +1,4 @@
+// Copyright (c) 2026 tr43wq. All rights reserved. Free to use; see LICENSE for the terms.
 // MSFS_PAP (MSFS Panel and Pedestal): a stand-alone panel window for aircraft in MSFS 2020. The whole app is this
 // one file; build.cmd compiles it (C# 5, .NET Framework 4, x64) into a single exe, MSFS_PAP.exe, that carries the
 // SimConnect libraries. It opens the panel of the aircraft opened last, or first a picker of the aircraft it has

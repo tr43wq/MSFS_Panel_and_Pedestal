@@ -93,6 +93,11 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
 
+### 저작권
+
+저작권은 저작자 tr43wq에게 있습니다. 누구나 무료로 사용할 수 있지만, 복제본·수정본 배포, 판매, 다른 프로젝트에
+넣기는 저작자의 허락이 필요합니다. 있는 그대로 제공되며 보증하지 않습니다. 자세한 내용: [LICENSE](../LICENSE)
+
 ## English
 
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
@@ -179,3 +184,9 @@ folder.
   windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts)
 - `build.cmd`: the build
 - `lib\`: the SimConnect libraries (and the C++ runtime they use), embedded in the exe by the build
+
+### Copyright
+
+Copyright (c) 2026 tr43wq. Free for anyone to use; distributing copies or modified versions, selling it, or
+including it in another project requires the author's permission. Provided as is, without warranty. Details:
+[LICENSE](../LICENSE)

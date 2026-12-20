@@ -1,0 +1,33 @@
+MSFS_PAP (MSFS Panel and Pedestal)
+Copyright (c) 2026 tr43wq. All rights reserved.
+
+[한국어]
+
+이 소프트웨어(소스 코드, 실행 파일, 문서, 스크린샷)의 저작권은 저작자 tr43wq에게 있습니다.
+
+1. 누구나 이 소프트웨어를 무료로 내려받아 사용할 수 있습니다. 소스 코드로 직접 빌드해서 쓰는 것도 포함됩니다.
+2. 그 밖의 모든 권리는 저작자에게 있습니다. 복제본이나 수정본을 배포하거나, 판매하거나, 다른 프로젝트에 넣으려면
+   저작자의 허락이 필요합니다.
+3. 이 소프트웨어는 있는 그대로 제공되며 어떤 보증도 하지 않습니다. 사용하면서 생긴 손해에 대해 저작자는
+   책임지지 않습니다.
+4. MSFS_PAP/lib 폴더의 라이브러리(SimConnect, Visual C++ 런타임)와 실행 파일에 들어 있는 그 복사본은
+   Microsoft의 것이며 각자의 라이선스를 따릅니다.
+5. Microsoft Flight Simulator는 Microsoft, FlyByWire A32NX는 FlyByWire Simulations, A320은 Airbus의 상표
+   또는 저작물이며, 이 프로젝트는 그들과 관계가 없습니다. 스크린샷 속 디스플레이 화면은 FlyByWire A32NX가 그린
+   것입니다.
+
+[English]
+
+This software (source code, executable, documents and screenshot) is copyright of its author, tr43wq.
+
+1. Anyone may download and use this software free of charge, including building it from the source code for
+   their own use.
+2. All other rights are reserved by the author. Distributing copies or modified versions, selling it, or
+   including it in another project requires the author's permission.
+3. This software is provided "as is", without warranty of any kind. The author is not liable for any damage
+   arising from its use.
+4. The libraries in the MSFS_PAP/lib folder (SimConnect and the Visual C++ runtime), and their copies inside the
+   executable, belong to Microsoft and are subject to their own licenses.
+5. Microsoft Flight Simulator is a trademark or work of Microsoft, FlyByWire A32NX of FlyByWire Simulations, and
+   the A320 of Airbus; this project is not affiliated with them. The display images in the screenshot are drawn
+   by the FlyByWire A32NX.
