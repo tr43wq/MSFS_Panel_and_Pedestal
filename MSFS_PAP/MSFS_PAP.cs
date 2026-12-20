@@ -1906,7 +1906,7 @@ static partial class Pedestal
     // geometry shared with A320Art (art: control column)
     const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426, THR_REV_Y = 500, THR_REV_TLA = -20;
     const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172, FL_X = 584, FL_Y0 = 598, FL_STEP = 43;
-    const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040, PB_X = 220, PB_Y = 760, PB_KNOB = 120, BG_X = 498, BG_Y = 1010, BG_R = 44;
+    const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040, PB_X = 72, PB_Y = 760, PB_KNOB = 120, BG_X = 498, BG_Y = 1010, BG_R = 44;
     const float RUD_X = 92, RUD_Y = 580, RK_X = 242, RK_Y = 604, RK_R = 26, RK_S = 60, RK_TURN = 35;
     const float RAD_Y = 846, RAD_H = 40, RAD_W = 110, RAD_ACT_X = 76, RAD_STBY_X = 248, RAD_SW_X = 162, RAD_SW_W = 48;
     const float RMP_KW = 60, RMP_KH = 30, RMP_X0 = 52, RMP_DX = 73, RMP_Y1 = 916, RMP_Y2 = 962;
@@ -1914,9 +1914,9 @@ static partial class Pedestal
     internal const float NAV_KW = 42, NAV_X0 = 42, NAV_DX = 48, RMP_Y3 = 1026;
     // section 2, left of the parking brake: the TCAS panel's TRAFFIC selector (THRT, ALL, ABV, BLW): centre, the
     // pointer knob's size, the angles of its positions (degrees clockwise from up)
-    internal const float TFC_X = 85, TFC_Y = 764, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
+    internal const float TFC_X = 240, TFC_Y = 764, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
     // the transponder (XPDR) code window over the TRAFFIC selector, its legend above it: centre x, top, width, height
-    internal const float XP_X = 85, XP_Y = 668, XP_W = 110, XP_H = 40;
+    internal const float XP_X = TFC_X, XP_Y = 668, XP_W = 110, XP_H = 40;
     internal static readonly float[] TfcAngles = { -75, -28, 28, 75 };
     internal static readonly string[] TfcLabels = { "THRT", "ALL", "ABV", "BLW" };
     const float LG_Y = 846, LG_H = 32, LG_W = 62, AB_Y = 916, AB_H = 30;
@@ -4563,9 +4563,9 @@ static partial class A320Art
     // held), parking brake dial (centre). The parking brake knob image is drawn at PB_KNOB_ART and shown at
     // PB_KNOB; its needle tip reaches the dial ticks at that size.
     public const float RUD_X = 92, RUD_Y = 580, RK_X = 242, RK_Y = 604, RK_R = 26, RK_S = 60, RK_TURN = 35;
-    // Left of it the transponder (XPDR) code window and under that the TCAS panel's TRAFFIC selector (Pedestal
+    // Right of it the transponder (XPDR) code window and under that the TCAS panel's TRAFFIC selector (Pedestal
     // places both); the parking brake's legend is above its dial.
-    public const float PB_X = 220, PB_Y = 760, PB_DIAL_R = 65, PB_KNOB = 120, PB_KNOB_ART = 150;
+    public const float PB_X = 72, PB_Y = 760, PB_DIAL_R = 65, PB_KNOB = 120, PB_KNOB_ART = 150;
     // section 3 left: RMP 1's windows side by side (top, height, width, centres x) with the transfer key between
     // them (centre x, width), and its keys (height; Pedestal.RmpKeyX / Y / W place them)
     public const float RAD_Y = 846, RAD_H = 40, RAD_W = 110, RAD_ACT_X = 76, RAD_STBY_X = 248, RAD_SW_X = 162, RAD_SW_W = 48;
@@ -4841,8 +4841,8 @@ static partial class A320Art
         Text(g, "NOSE", RK_X - 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "L", RK_X - 50, RUD_Y + 32, 12, Engrave, 1);
         Text(g, "NOSE", RK_X + 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "R", RK_X + 50, RUD_Y + 32, 12, Engrave, 1);
         Line(g, Engrave, 1.5f, 28, RUD_Y + 60, 300, RUD_Y + 60);
-        // XPDR, the transponder code window (Pedestal writes the code), where the parking brake's legend was; that
-        // legend above its dial
+        // XPDR, the transponder code window (Pedestal writes the code), right of the parking brake and over
+        // TRAFFIC; the parking brake's legend above its dial
         Text(g, "XPDR", Pedestal.XP_X, Pedestal.XP_Y - 12, 15, Engrave, 1);
         Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
         Text(g, "PARKING BRK", PB_X + 12, RUD_Y + 82, 18, Engrave, 1);
