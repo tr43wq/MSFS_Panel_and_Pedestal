@@ -1,4 +1,4 @@
-// Copyright (c) 2026 tr43wq. All rights reserved. Free to use; see LICENSE for the terms.
+// Copyright (c) 2026 github.com/tr43wq. All rights reserved. Free to use; see LICENSE for the terms.
 // Draws MSFS_PAP.ico, the app's icon (build.cmd puts it in the exe). Run from MSFS_PAP\icon:
 //   csc /reference:System.Drawing.dll MakeIcon.cs && MakeIcon ..\MSFS_PAP.ico preview.png
 using System;

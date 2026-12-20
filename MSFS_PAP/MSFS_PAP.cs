@@ -1,4 +1,4 @@
-// Copyright (c) 2026 tr43wq. All rights reserved. Free to use; see LICENSE for the terms.
+// Copyright (c) 2026 github.com/tr43wq. All rights reserved. Free to use; see LICENSE for the terms.
 // MSFS_PAP (MSFS Panel and Pedestal): a stand-alone panel window for aircraft in MSFS 2020. The whole app is this
 // one file; build.cmd compiles it (C# 5, .NET Framework 4, x64) into a single exe, MSFS_PAP.exe, that carries the
 // SimConnect libraries. It opens the panel of the aircraft opened last, or first a picker of the aircraft it has
@@ -53,11 +53,11 @@ static class PanelApp
     // the app's name: its exe, its settings file, its libraries' folder, its client name in the sim, window titles
     public const string Name = "MSFS_PAP";
     // the copyright notice, as in LICENSE and the READMEs: the picker shows it, and the exe's properties
-    public const string Copyright = "Copyright (c) 2026 tr43wq. All rights reserved.";
+    public const string Copyright = "Copyright (c) 2026 github.com/tr43wq. All rights reserved.";
     public static readonly string[] Terms = {
-        "저작권은 저작자 tr43wq에게 있습니다. 누구나 무료로 사용할 수 있지만,",
-        "복제본·수정본 배포, 판매, 다른 프로젝트에 넣기는 저작자의 허락이 필요합니다.",
-        "있는 그대로 제공되며 보증하지 않습니다." };
+        "저작권은 저작자 github.com/tr43wq에게 있습니다. 누구나 무료로 사용할 수",
+        "있지만, 복제본·수정본 배포, 판매, 다른 프로젝트에 넣기는 저작자의 허락이",
+        "필요합니다. 있는 그대로 제공되며 보증하지 않습니다." };
 
     // the windows' icon: MSFS_PAP.ico, which build.cmd embeds (also as the exe's own icon); null in a build
     // without it, whose windows keep the usual one
@@ -3399,9 +3399,17 @@ class Popups
         Rectangle t = form.SlotScreenRect(i);
         Native.RECT r;
         Native.GetWindowRect(h, out r);
-        if (first || restyle || r.Left != t.Left || r.Top != t.Top || r.Right != t.Right || r.Bottom != t.Bottom)
-            Native.SetWindowPos(h, Z(), t.X, t.Y, t.Width, t.Height,
+        bool there = r.Left == t.Left && r.Top == t.Top && r.Right == t.Right && r.Bottom == t.Bottom;
+        if (first || restyle || !there)
+        {
+            // snapped where it already lay (left on its slot by a panel that ended, or handed on from the picker):
+            // a pixel narrower first, and the next tick gives it the slot's size. A frame taken off in place
+            // changes no size, and the sim does not always draw such a pop-out again (an ND once did not show).
+            int w = first && there ? t.Width - 1 : t.Width;
+            if (first && there) Sim.AppTrace("pop-out snapped in place into slot " + i + ": a pixel narrower first");
+            Native.SetWindowPos(h, Z(), t.X, t.Y, w, t.Height,
                 Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED | (first ? 0 : Native.SWP_NOZORDER));
+        }
     }
 
     // the panel moved or was resized

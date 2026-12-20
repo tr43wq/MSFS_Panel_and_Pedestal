@@ -21,7 +21,7 @@ MSFS_PAP(MSFS Panel and Pedestal)는 MSFS 2020 기체용 독립 실행형 Window
 
 ### 저작권
 
-저작권은 저작자 tr43wq에게 있습니다. 누구나 무료로 사용할 수 있지만, 복제본·수정본 배포, 판매, 다른 프로젝트에
+저작권은 저작자 [github.com/tr43wq](https://github.com/tr43wq)에게 있습니다. 누구나 무료로 사용할 수 있지만, 복제본·수정본 배포, 판매, 다른 프로젝트에
 넣기는 저작자의 허락이 필요합니다. 있는 그대로 제공되며 보증하지 않습니다. 자세한 내용: [LICENSE](LICENSE)
 
 ## English
@@ -38,6 +38,6 @@ is the A320 (FlyByWire A32NX).
 
 ### Copyright
 
-Copyright (c) 2026 tr43wq. Free for anyone to use; distributing copies or modified versions, selling it, or
+Copyright (c) 2026 [github.com/tr43wq](https://github.com/tr43wq). Free for anyone to use; distributing copies or modified versions, selling it, or
 including it in another project requires the author's permission. Provided as is, without warranty. Details:
 [LICENSE](LICENSE)
