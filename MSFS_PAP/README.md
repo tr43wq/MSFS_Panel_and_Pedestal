@@ -1,5 +1,95 @@
 # MSFS_PAP (MSFS Panel and Pedestal)
 
+[한국어](#한국어) · [English](#english)
+
+## 한국어
+
+MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는 스위치·레버와 시뮬레이터 팝업 디스플레이를
+붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX) 하나가
+들어 있습니다.
+
+앱은 기체 선택 화면으로 시작합니다. 패널이 있는 기체마다 카드가 하나씩 있어서 나중에 기체를 더 넣을 수 있습니다.
+처음 실행할 때 이 화면이 나오고, 그 다음부터는 마지막으로 고른 기체를 바로 엽니다(`MSFS_PAP.ini`의 `aircraft=`).
+선택 화면으로 돌아가려면 전체 화면일 때 위쪽에 나타나는 띠에서 창 모드·닫기 버튼 왼쪽의 격자 버튼을 누르거나,
+오른쪽 클릭 메뉴에서 "기체 선택"을 고릅니다. 선택 화면이 떠 있는 동안 붙어 있던 팝업창은 창틀이 다시 생기고,
+패널을 다시 열면 원래 슬롯으로 돌아갑니다. 카드를 클릭하면(또는 화살표 키로 고르고 Enter) 그 기체의 패널이
+열리고, Esc를 누르거나 선택 화면을 닫으면 앱이 끝납니다. 기체를 추가하려면 그 기체의 패널을 만들고
+`MSFS_PAP.cs`의 `Aircrafts.All`에 항목을 넣습니다.
+
+### A320 패널 (FlyByWire A32NX)
+
+스로틀 영역(패널 3개)과 팝업 디스플레이 슬롯 4개(PFD, ND, E/WD, SD)로 되어 있습니다.
+
+- 스로틀 영역의 패널 3개:
+  - 추력 레버와 ENG MODE, ENG MASTER 1 / 2, 1+2·A/THR 램프, 피치 트림 휠
+  - 러더 트림, 파킹 브레이크, TCAS 패널의 TRAFFIC 선택기, 스피드 브레이크, 플랩
+  - RMP 1, 랜딩 기어, 오토브레이크, 브레이크 압력계, BRK FAN, A/SKID & N/W STRG
+- BRK FAN은 키(클릭, HOT과 ON은 실제 패널처럼 켜짐)이고, A/SKID & N/W STRG는 위로(ON)·아래로(OFF) 끄는
+  스위치입니다. TRAFFIC(THRT / ALL / ABV / BLW)은 좌우로 끌면 돌아가고, 위치 글자를 클릭하면 그 위치로 바로
+  갑니다.
+- RMP 1: ACTIVE와 STBY/CRS 창이 나란히 있고 그 사이에 전환 키, 아래에 키들이 있습니다. VHF 1 / 2 / 3은 보여 줄
+  VHF를 고르고(A32NX의 RMP 1도 그렇게 설정), LOAD는 ATSU가 제안하는 주파수를 불러오며, HF 1, HF 2, AM은
+  동작하지 않습니다(A32NX와 같음). SEL은 실제 패널처럼 켜집니다.
+- STBY NAV: NAV는 항법 장비 튜닝을 RMP로 넘기고(A32NX와 같음), 그 뒤 VOR / ILS / ADF가 각자의 주파수를 보여
+  줍니다. 전환 키는 대기 주파수를 튜닝하고(VOR 1, ILS(양쪽 RMP가 모두 NAV일 때), ADF 1) 이어서 코스(C-ddd)를
+  보여 주며, 다음 전환 때 그 코스가 설정됩니다. GLS와 MLS는 A32NX처럼 808.080을 표시합니다.
+- 주파수 창을 클릭하면 보이는 VHF의 주파수를 입력할 수 있습니다(VOR, ILS, ADF는 대기 주파수, 코스가 보이는
+  동안은 코스).
+- 러더 트림: 숫자 오른쪽의 노브는 누르고 있는 동안 NOSE L 또는 NOSE R로 돌리고(좌우로 끌거나 NOSE L / NOSE R
+  위에서 마우스를 누르고 있기), 놓으면 제자리로 돌아옵니다. 숫자(버튼)를 클릭하면 트림이 0으로 돌아갑니다.
+- 각 조작 방법과 보내는 명령은 `MSFS_PAP.cs`의 "controls" 부분에 있습니다. 패널은 왼쪽 위 모서리의 손잡이로
+  옮깁니다(다른 자리로, 또는 창의 반대쪽으로).
+- 디스플레이 슬롯: 비어 있는 슬롯에 팝업창을 끌어다 놓으면 그 슬롯에 붙고(창틀 제거) 창을 따라 움직입니다.
+  제목에 디스플레이 이름(PFD / ND / EWD / SD)이 있는 창은 알아서 자기 슬롯으로 갑니다. 붙은 창을 끌어내면 다시
+  떨어집니다.
+- 오버헤드 띠(디스플레이 4개 배치에서만): 위쪽에 EXT LT 스위치(STROBE, BEACON, WING, NAV & LOGO, RWY TURN OFF,
+  LAND L / R, NOSE)와 객실 표시등 두 개(SEAT BELTS, NO PORTABLE ELEC DEVICE), 그 아래 띠 맨 아래까지 ECAM 컨트롤
+  패널의 키(T.O CONFIG, 가드 밑의 EMER CANC, SD 페이지 키 ENG .. F CTL과 ALL, 실제 패널처럼 켜짐)가 있습니다.
+  스위치는 스로틀 영역의 레버처럼 위아래로 끌고(또는 그 위에서 마우스 휠을 돌리면 한 칸씩), 키는 클릭합니다
+  (EMER CANC는 첫 클릭에 가드가 열림). NAV & LOGO, NOSE, ECAM 키는 시뮬레이터가 늘 목록을 주지는 않는 A32NX
+  자체 입력 이벤트가 필요 없습니다. 왼쪽 위 모서리의 손잡이로 띠를 옮깁니다: 디스플레이와 스로틀 영역 사이,
+  스로틀 영역 바깥쪽, 디스플레이 바깥쪽. 디스플레이 4개는 정사각형 칸에 들어가므로, 띠는 정사각형인 A32NX
+  디스플레이 옆의 검은 여백을 쓰고 디스플레이 크기는 줄지 않습니다.
+- 배치는 창의 모양에 따라 정해집니다: 디스플레이 4개와 스로틀 영역, 디스플레이 2개와 스로틀 영역, 스로틀
+  영역만, 또는 디스플레이 2개를 나란히 두고 추력 패널. 오른쪽 클릭 메뉴에는 전체 화면(F11), 팝업창 모두 떼기,
+  스로틀 영역 순서 초기화, 스로틀 영역의 좌우 위치, 디스플레이 2개 배치에서 보여 줄 디스플레이가 있습니다.
+  스로틀 영역의 순서는 처음에(그리고 초기화하면) 맨 위 랜딩 기어, 가운데 스로틀, 맨 아래 스피드 브레이크입니다.
+  설정(창, 스로틀 영역의 순서와 위치, 띠의 위치)은 exe 옆 `MSFS_PAP.ini`에 저장됩니다.
+- 창은 바뀐 부분만 다시 그립니다. 스로틀 영역의 세 패널과 띠는 각자 보여 주는 값이 바뀌었을 때나 마우스·키보드로
+  조작할 때만 다시 그리고, 브레이크 압력처럼 늘 조금씩 흔들리는 값은 화면에서 1픽셀도 안 되는 변화를 무시합니다.
+  아무것도 바뀌지 않으면 CPU를 거의 쓰지 않습니다.
+
+### 실행
+
+1. MSFS 2020에서 FlyByWire A32NX를 띄웁니다.
+2. `dist\MSFS_PAP\MSFS_PAP.exe`를 실행합니다(처음에는 A320을 고릅니다). 패널은 알아서 시뮬레이터에 연결되고
+   (시뮬레이터를 다시 시작해도 다시 연결), 그 전까지는 "WAITING FOR MSFS2020"을 보여 줍니다. exe 하나가 앱
+   전체라서 어디에 복사해도 되고, 설정은 exe 옆 `MSFS_PAP.ini`에 저장합니다. SimConnect 라이브러리가 exe 안에
+   들어 있어서, 실행할 때마다 그것을(`SimConnect.cfg`와 함께) `%LOCALAPPDATA%\MSFS_PAP\run-<프로세스 id>`에
+   풀어 놓고, 창이 없는 두 번째 MSFS_PAP 프로세스가 패널이 끝나면(정상 종료든 아니든) 그 폴더를 지웁니다.
+   그래도 남은 폴더(두 프로세스가 모두 강제 종료되었거나 PC가 꺼진 경우)는 다음 실행 때 지워집니다.
+3. 시뮬레이터에서 디스플레이를 팝업으로 띄워 슬롯에 끌어다 놓습니다.
+
+환경 변수 `MSFS_PAP_DRYRUN`에 파일을 지정하면(테스트용) 명령을 시뮬레이터에 보내지 않고 그 파일에 쓰며,
+시뮬레이터의 팝업창은 건드리지 않습니다. 이때 `MSFS_PAP_DRYRUN_POPUPS`에 프로세스 이름을 지정하면 그 프로세스의
+팝업 같은 창(class AceApp, owned)을 시뮬레이터의 팝업창 대신 씁니다.
+
+### 빌드
+
+`MSFS_PAP\build.cmd`를 실행합니다. `MSFS_PAP.cs`(C# 5, .NET Framework 4, x64)를 컴파일해서 `MSFS_PAP\lib`의
+SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를 만들고, 예전 빌드가 exe 옆에 남긴
+라이브러리 복사본을 지웁니다. 먼저 MSFS_PAP를 닫으세요. `build.cmd <폴더>`로 다른 폴더에 빌드할 수 있습니다.
+
+### 파일
+
+- `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
+  부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
+  그림, 앱이 시작할 때 그림)
+- `build.cmd`: 빌드
+- `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
+
+## English
+
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
 pop-out displays. Data comes straight from the sim over SimConnect. For now it has one aircraft, the A320
 (FlyByWire A32NX).
@@ -12,7 +102,7 @@ picker is up, and go back into the same slots when the panel opens again. Click 
 keys and press Enter) to open that aircraft's panel; Esc or closing the picker ends the app. An aircraft is added
 with its own panel and an entry in `Aircrafts.All` in `MSFS_PAP.cs`.
 
-## The A320 panel (FlyByWire A32NX)
+### The A320 panel (FlyByWire A32NX)
 
 A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
 
@@ -55,7 +145,7 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   a value it shows changes (values that drift all the time, as brake pressures, are kept to under a pixel of what
   is drawn), or under the mouse. Nothing changing, it uses next to no CPU.
 
-## Running
+### Running
 
 1. Start MSFS 2020 with the FlyByWire A32NX.
 2. Run `dist\MSFS_PAP\MSFS_PAP.exe` (the first time, pick the A320). The panel connects by itself (again after the
@@ -70,14 +160,14 @@ With the environment variable `MSFS_PAP_DRYRUN` set to a file (for tests), the a
 instead of sending them, and leaves the sim's pop-out windows alone. `MSFS_PAP_DRYRUN_POPUPS` can then name a
 process whose pop-out-like windows (class AceApp, owned) stand in for the sim's.
 
-## Building
+### Building
 
 Run `MSFS_PAP\build.cmd`: it compiles `MSFS_PAP.cs` (C# 5, .NET Framework 4, x64) into a single
 `dist\MSFS_PAP\MSFS_PAP.exe` with the SimConnect libraries from `MSFS_PAP\lib` embedded in it, and removes copies
 of them that older builds left beside the exe. Close MSFS_PAP first. `build.cmd <folder>` builds into another
 folder.
 
-## Files
+### Files
 
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out

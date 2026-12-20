@@ -1,3 +1,7 @@
-# build output (the exe and its settings file, with window positions) and tool crash dumps
-dist/
+# dist: only the built exe; its settings file (window positions) stays local
+dist/*
+!dist/MSFS_PAP/
+dist/MSFS_PAP/*
+!dist/MSFS_PAP/MSFS_PAP.exe
+# tool crash dumps
 *.stackdump
