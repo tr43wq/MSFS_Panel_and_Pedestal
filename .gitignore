@@ -1,0 +1,3 @@
+# build output (the exe and its settings file, with window positions) and tool crash dumps
+dist/
+*.stackdump
