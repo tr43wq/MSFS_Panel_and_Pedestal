@@ -1905,7 +1905,7 @@ static partial class Pedestal
     const float OX = PanelForm.PED_X;
     // geometry shared with A320Art (art: control column)
     const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426, THR_REV_Y = 500, THR_REV_TLA = -20;
-    const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172, FL_X = 584, FL_Y0 = 598, FL_STEP = 43;
+    const float SB_X = 398, SB_Y0 = 598, SB_LEN = 124, FL_X = 584, FL_Y0 = 598, FL_STEP = 31;
     const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040, PB_X = 220, PB_Y = 740, PB_KNOB = 120, BG_X = 498, BG_Y = 1010, BG_R = 44;
     const float RUD_X = 92, RUD_Y = 580, RK_X = 242, RK_Y = 604, RK_R = 26, RK_S = 60, RK_TURN = 35;
     const float RAD_Y = 846, RAD_H = 40, RAD_W = 110, RAD_ACT_X = 76, RAD_STBY_X = 248, RAD_SW_X = 162, RAD_SW_W = 48;
@@ -1915,6 +1915,8 @@ static partial class Pedestal
     // section 2, left of the parking brake: the TCAS panel's TRAFFIC selector (THRT, ALL, ABV, BLW): centre, the
     // pointer knob's size, the angles of its positions (degrees clockwise from up)
     internal const float TFC_X = 85, TFC_Y = 750, TK_S = 50;   // TK_S: the knob (and its seat), its legends round it
+    // the transponder (XPDR) code window under the speed brake and flaps: centre x, top, width, height
+    internal const float XP_X = 507, XP_Y = 746, XP_W = 130, XP_H = 40;
     internal static readonly float[] TfcAngles = { -75, -28, 28, 75 };
     internal static readonly string[] TfcLabels = { "THRT", "ALL", "ABV", "BLW" };
     const float LG_Y = 846, LG_H = 32, LG_W = 62, AB_Y = 916, AB_H = 30;
@@ -2074,6 +2076,11 @@ static partial class Pedestal
         for (int i = 0; i < word.Length; i++)
             p.Text(word[i].ToString(), OX + SB_X - 41, SB_Y0 + 8 + i * 23, 22, 22, 19, armed ? Green : DarkGreen, 1);
         if (active == Ctl.SbArmed) p.Frame(OX + SB_X - 40, SB_Y0 + 7, 20, 116, 3, Color.FromArgb(90, 255, 255, 255), 2, false);   // held down
+        // XPDR: the transponder code, or while one is typed into it the digits so far, in a cyan frame
+        string typed = ComEntryText(3);
+        float xl = OX + XP_X - XP_W / 2;
+        p.Text(typed ?? p.S("XPDR_TEXT"), xl, XP_Y, XP_W, XP_H, 28, typed != null && ComBad ? BadEntry : Lcd, 1);
+        if (typed != null) p.Frame(xl - 3, XP_Y - 3, XP_W + 6, XP_H + 6, 5, Cyan, 2, false);
         // flaps
         p.Img("flap_handle", OX + FL_X - 38, (float)(FL_Y0 - 16 + Clamp(Math.Round(p.N("FLAPS_HANDLE")), 0, 4) * FL_STEP), 76, 32);
         // rudder trim
@@ -2229,12 +2236,14 @@ static partial class Pedestal
 //   RMP windows     a click on ACTIVE or STBY/CRS lets a frequency be typed: digits, Backspace, Enter sets it on
 //                   the VHF shown, Esc or a click elsewhere drops it; for VOR, ILS and ADF only STBY/CRS (the
 //                   standby frequency, or the course while it shows C-ddd; ADF in kHz with a point)
+//   XPDR window     the transponder code under the speed brake and flaps; a click lets a squawk be typed as into
+//                   an RMP window (four digits 0 .. 7), and Enter sets it: XPNDR_SET with the code as BCO16
 //   A/THR lamp      A32NX.FCU_ATHR_PUSH, as the FCU's A/THR button; lit while A/THR is engaged (armed or active)
 // Positions are in ped_base units of the panel that was grabbed (the column's own coordinates).
 
 static partial class Pedestal
 {
-    enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, SbArmed, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
+    enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, SbArmed, Xpdr, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
 
     static Ctl active = Ctl.None;
     static PointF grabAt;                 // where the control was grabbed
@@ -2297,6 +2306,7 @@ static partial class Pedestal
             if (h < 0.05 && In(p, SB_X - 44, SB_Y0 + 3, SB_X - 16, SB_Y0 + 127)) return Ctl.SbArmed;
             float fy = (float)(FL_Y0 + Clamp(Math.Round(Val(v, "FLAPS_HANDLE")), 0, 4) * FL_STEP);
             if (Math.Abs(p.X - FL_X) <= 40 && Math.Abs(p.Y - fy) <= 18) return Ctl.Flaps;
+            if (In(p, XP_X - XP_W / 2 - 3, XP_Y - 3, XP_X + XP_W / 2 + 3, XP_Y + XP_H + 3)) return Ctl.Xpdr;
         }
         else
         {
@@ -2329,7 +2339,7 @@ static partial class Pedestal
             case Ctl.BrkFan: case Ctl.SbArmed:
             case Ctl.RudderTrim: case Ctl.ComSwap: case Ctl.AbLo: case Ctl.AbMed: case Ctl.AbMax: case Ctl.SyncLamp: case Ctl.AthrLamp:
             case Ctl.Master1: case Ctl.Master2: return Cursors.Hand;
-            case Ctl.ComAct: case Ctl.ComStby: return Cursors.IBeam;
+            case Ctl.ComAct: case Ctl.ComStby: case Ctl.Xpdr: return Cursors.IBeam;
             default: return Cursors.SizeNS;
         }
     }
@@ -2530,16 +2540,19 @@ static partial class Pedestal
             comField = c == Ctl.ComAct ? 1 : 2; comDigits = ""; comBad = false;
             comKind = kind == 1 || kind == 2 ? (Val(startValues, "RMP_CRS") > 0.5 ? 'C' : kind == 1 ? 'V' : 'I') : kind == 5 ? 'A' : 'M';
         }
+        else if (c == Ctl.Xpdr) { comField = 3; comDigits = ""; comBad = false; comKind = 'X'; }
     }
 
-    // ---- typing into an RMP 1 window: a click on a window starts it, Backspace takes a character back, Enter sets
-    // what is typed (out of range it turns red and stays), Esc, a click or leaving the window drops it.
+    // ---- typing into an RMP 1 window or the XPDR window: a click on a window starts it, Backspace takes a
+    // character back, Enter sets what is typed (out of range it turns red and stays), Esc, a click or leaving the
+    // window drops it.
     //   VHF (either window)   digits fill ddd.ddd, the point coming by itself: 118.000 .. 136.990 MHz
     //   VOR / ILS (STBY)      the same: 108.000 .. 117.950 MHz / 108.000 .. 111.950 MHz
     //   ADF (STBY)            kHz, with a point typed for the half: 190 .. 1750, in steps of 0.5
     //   a course (STBY/CRS)   C-ddd: 0 .. 360 degrees (360 is 0)
-    static int comField;                  // 0 none, 1 active, 2 standby
-    static char comKind;                  // M a VHF, V VOR, I ILS, A ADF, C a course
+    //   a squawk (XPDR)       four digits 0 .. 7 (8 and 9 turn it red and are not taken), all four for Enter
+    static int comField;                  // 0 none, 1 active, 2 standby, 3 the XPDR window
+    static char comKind;                  // M a VHF, V VOR, I ILS, A ADF, C a course, X a squawk
     static string comDigits = "";
     static bool comBad;
     public static bool ComEditing { get { return comField != 0; } }
@@ -2549,6 +2562,7 @@ static partial class Pedestal
     {
         if (comField == 0 || comField != field) return null;
         if (comKind == 'C') return "C-" + comDigits.PadRight(3, '_');
+        if (comKind == 'X') return comDigits.PadRight(4, '_');
         if (comKind == 'A') return comDigits + (comDigits.Length < 6 && comDigits.IndexOf('.') < 0 || comDigits.EndsWith(".") ? "_" : "");
         char[] t = "___.___".ToCharArray();
         for (int i = 0; i < comDigits.Length; i++) t[i < 3 ? i : i + 1] = comDigits[i];
@@ -2559,7 +2573,14 @@ static partial class Pedestal
     {
         if (comField == 0) return;
         int dot = comDigits.IndexOf('.');
-        if (ch >= '0' && ch <= '9')
+        if (comKind == 'X' && ch >= '0' && ch <= '9')
+        {
+            // a squawk's digits are octal
+            if (ch > '7') { comBad = true; return; }
+            if (comDigits.Length < 4) comDigits += ch;
+            comBad = false;
+        }
+        else if (ch >= '0' && ch <= '9')
         {
             bool room = comKind == 'C' ? comDigits.Length < 3 : comKind == 'A' ? (dot < 0 ? comDigits.Length < 4 : comDigits.Length == dot + 1) : comDigits.Length < 6;
             if (room) comDigits += ch;
@@ -2577,6 +2598,12 @@ static partial class Pedestal
             int deg = int.Parse(comDigits, CultureInfo.InvariantCulture);
             if (deg > 360) { comBad = true; return; }
             Sim.AppRmp("CRS", deg % 360);
+        }
+        else if (comKind == 'X')
+        {
+            // XPNDR_SET takes the code as BCO16, as the A32NX's ATC panel sends it: 1200 is 0x1200
+            if (comDigits.Length < 4) { comBad = true; return; }
+            Sim.AppSend("XPNDR_SET", Convert.ToInt32(comDigits, 16));
         }
         else if (comKind == 'A')
         {
@@ -3724,6 +3751,8 @@ static class Vars
         {"_RMP_ILS_CRS", "L:A32NX_RMP_L_SAVED_COURSE_ILS", "number"},
         // TCAS panel: TRAFFIC (0 THRT, 1 ALL, 2 ABV, 3 BLW)
         {"TCAS_TFC", "L:A32NX_SWITCH_TCAS_Traffic_Position", "number"},
+        // ATC panel: the transponder code, four octal digits kept as BCO16 (0x1200 for 1200), as the A32NX reads it
+        {"_XPDR", "TRANSPONDER CODE:1", "Bco16"},
         {"TLA_1", "L:A32NX_AUTOTHRUST_TLA:1", "number"},
         {"TLA_2", "L:A32NX_AUTOTHRUST_TLA:2", "number"},
         {"_RUD_TRIM", "L:A32NX_HYD_RUDDER_TRIM_FEEDBACK_ANGLE", "number"},
@@ -3852,7 +3881,7 @@ static class Sim
         "COM_RADIO_SET_HZ", "COM_STBY_RADIO_SET_HZ", "COM2_RADIO_SET_HZ", "COM3_RADIO_SET_HZ",
         "NAV1_RADIO_SET_HZ", "NAV3_RADIO_SET_HZ", "ADF_ACTIVE_SET", "VOR1_SET",
         "BEACON_LIGHTS_SET", "WING_LIGHTS_SET", "TAXI_LIGHTS_SET", "NAV_LIGHTS_SET", "LOGO_LIGHTS_SET", "LANDING_LIGHTS_SET",
-        "CABIN_SEATBELTS_ALERT_SWITCH_TOGGLE" };
+        "CABIN_SEATBELTS_ALERT_SWITCH_TOGGLE", "XPNDR_SET" };
     const string ModeSelVar = "L:XMLVAR_ENG_MODE_SEL";
     const string NoPedVar = "L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position";
     const string NavLogoVar = "L:A32NX_LIGHTS_NAV_LOGO", NoseVar = "L:LIGHTING_LANDING_1";
@@ -4077,6 +4106,14 @@ static class Sim
     {
         if (kind != 1 && kind != 2) return false;
         lock (crsLock) return crsMode == mode && crsStby == RmpNavStby(kind);
+    }
+    // the transponder code as the ATC panel shows it, from its BCO16 value (0x1200 is 1200); empty for none
+    static string XpdrText(double bco)
+    {
+        if (double.IsNaN(bco) || bco < 0 || bco > 0x7777) return "";
+        string s = ((int)Math.Round(bco)).ToString("X4", CultureInfo.InvariantCulture);
+        foreach (char ch in s) if (ch > '7') return "";
+        return s;
     }
     // a frequency as the RMP shows it: MHz with three decimals, kHz with one (ADF), DATA for none
     static string RmpFreqText(double hz)
@@ -4368,6 +4405,7 @@ static class Sim
         o["RMP_LOAD"] = Math.Round(V("_RMP_AVAIL")) == 32 ? 1.0 : 0.0;
         double rt = Math.Abs(V("_RUD_TRIM")) > 0.001 ? V("_RUD_TRIM") : V("_RUD_TRIM_STD");
         o["RUD_TRIM_TEXT"] = (rt < -0.05 ? "L" : "R") + " " + Math.Abs(rt).ToString("0.0", CultureInfo.InvariantCulture);
+        o["XPDR_TEXT"] = XpdrText(V("_XPDR"));
         // what the pitch trim scale reads: from the trim wheel, else the THS itself
         double wheel = V("_TRIMWHL");
         o["TRIM_SCALE"] = Math.Round(double.IsNaN(wheel) ? PitchTrimUp() : TrimScale(wheel), 2);
@@ -4518,8 +4556,8 @@ static partial class A320Art
     // speed brake / flaps and 3 RMP 1 | gear / autobrake / brake pressure
     public const float S1_Y = 8, S1_H = 524, S2_Y = 540, S2_H = 262, S3_Y = 810, S3_H = 262;
     public const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426;   // y(tla) = THR_Y0 - tla * THR_K
-    public const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172;                  // y = SB_Y0 + handle * SB_LEN
-    public const float FL_X = 584, FL_Y0 = 598, FL_STEP = 43;                  // y = FL_Y0 + index * FL_STEP
+    public const float SB_X = 398, SB_Y0 = 598, SB_LEN = 124;                  // y = SB_Y0 + handle * SB_LEN
+    public const float FL_X = 584, FL_Y0 = 598, FL_STEP = 31;                  // y = FL_Y0 + index * FL_STEP
     public const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040;
     // section 2 left: rudder trim LCD (centre x, top) and its knob (centre, seat radius, image size, turn while
     // held), parking brake dial (centre). The parking brake knob image is drawn at PB_KNOB_ART and shown at
@@ -4836,6 +4874,9 @@ static partial class A320Art
             Line(g, Engrave, 2, FL_X - 32, y, FL_X - 20, y);
             Text(g, flL[i], FL_X - 36, y, 15, Engrave, 2);
         }
+        // under both: the transponder code window (Pedestal writes the code), XPDR left of it
+        Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
+        Text(g, "XPDR", Pedestal.XP_X - Pedestal.XP_W / 2 - 12, Pedestal.XP_Y + Pedestal.XP_H / 2, 18, Engrave, 2);
 
         // ===== section 3: RMP 1 (left) | gear, autobrake, brake pressure
         PanelBox(g, 8, S3_Y, 624, S3_H, Panel);

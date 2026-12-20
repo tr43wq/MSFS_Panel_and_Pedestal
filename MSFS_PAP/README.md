@@ -27,7 +27,7 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
 
 - 스로틀 영역의 패널 3개:
   - 추력 레버와 ENG MODE, ENG MASTER 1 / 2, 1+2·A/THR 램프, 피치 트림 휠
-  - 러더 트림, 파킹 브레이크, TCAS 패널의 TRAFFIC 선택기, 스피드 브레이크, 플랩
+  - 러더 트림, 파킹 브레이크, TCAS 패널의 TRAFFIC 선택기, 스피드 브레이크, 플랩, 트랜스폰더(XPDR) 코드 창
   - RMP 1, 랜딩 기어, 오토브레이크, 브레이크 압력계, BRK FAN, A/SKID & N/W STRG
 - BRK FAN은 키(클릭, HOT과 ON은 실제 패널처럼 켜짐)이고, A/SKID & N/W STRG는 위로(ON)·아래로(OFF) 끄는
   스위치입니다. TRAFFIC(THRT / ALL / ABV / BLW)은 좌우로 끌면 돌아가고, 위치 글자를 클릭하면 그 위치로 바로
@@ -39,7 +39,8 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
   줍니다. 전환 키는 대기 주파수를 튜닝하고(VOR 1, ILS(양쪽 RMP가 모두 NAV일 때), ADF 1) 이어서 코스(C-ddd)를
   보여 주며, 다음 전환 때 그 코스가 설정됩니다. GLS와 MLS는 A32NX처럼 808.080을 표시합니다.
 - 주파수 창을 클릭하면 보이는 VHF의 주파수를 입력할 수 있습니다(VOR, ILS, ADF는 대기 주파수, 코스가 보이는
-  동안은 코스).
+  동안은 코스). 스피드 브레이크와 플랩 아래의 XPDR 창도 같은 방식으로, 클릭해서 스쿽 코드 네 자리(0~7)를
+  입력하고 Enter를 누르면 설정됩니다(8, 9는 받지 않고 빨간색으로 표시).
 - 러더 트림: 숫자 오른쪽의 노브는 누르고 있는 동안 NOSE L 또는 NOSE R로 돌리고(좌우로 끌거나 NOSE L / NOSE R
   위에서 마우스를 누르고 있기), 놓으면 제자리로 돌아옵니다. 숫자(버튼)를 클릭하면 트림이 0으로 돌아갑니다.
 - 각 조작 방법과 보내는 명령은 `MSFS_PAP.cs`의 "controls" 부분에 있습니다. 패널은 왼쪽 위 모서리의 손잡이로
@@ -119,7 +120,8 @@ bottom.
 A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
 
 - Control column, three panels: thrust levers with ENG MODE, ENG MASTER 1 / 2, the 1+2 and A/THR lamps and the
-  pitch trim wheels; rudder trim, parking brake, the TCAS panel's TRAFFIC selector, speed brake and flaps; RMP 1,
+  pitch trim wheels; rudder trim, parking brake, the TCAS panel's TRAFFIC selector, speed brake, flaps and
+  the transponder (XPDR) code window; RMP 1,
   landing gear, autobrake, brake pressure, BRK FAN and A/SKID & N/W STRG. BRK FAN is a key (a click; HOT and ON
   light as on the panel), A/SKID & N/W STRG a switch dragged up (ON) or down (OFF). TRAFFIC (THRT / ALL / ABV /
   BLW) turns when dragged left or right, or straight to a position when its legend is clicked. With the speed brake
@@ -130,7 +132,9 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   the A32NX), then VOR / ILS / ADF show their frequencies; the transfer key tunes the standby one (VOR 1, ILS (with
   NAV on both RMPs), ADF 1) and then shows the course (C-ddd), which the next transfer sets. GLS and MLS show
   808.080, as in the A32NX. A click on a window lets a frequency be typed for the VHF shown (for VOR, ILS and ADF
-  the standby one, or the course while it is shown). The rudder trim knob right of its number turns NOSE L or
+  the standby one, or the course while it is shown). The XPDR window under the speed brake and flaps works the
+  same way: a click, a squawk of four digits 0 .. 7 (8 and 9 are not taken and show red), Enter sets it. The
+  rudder trim knob right of its number turns NOSE L or
   NOSE R while held (drag it left or right, or hold the mouse down on NOSE L / NOSE R) and springs back when let
   go; a click on the number (a button) sets the trim back to 0. How each control is worked and what it sends: the
   "controls" section of `MSFS_PAP.cs`. A panel is moved by the grip in its top-left corner (into another place, or
