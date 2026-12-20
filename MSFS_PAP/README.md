@@ -19,7 +19,7 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
 오른쪽 클릭 메뉴에서 "기체 선택"을 고릅니다. 선택 화면이 떠 있는 동안 붙어 있던 팝업창은 창틀이 다시 생기고,
 패널을 다시 열면 원래 슬롯으로 돌아갑니다. 카드를 클릭하면(또는 화살표 키로 고르고 Enter) 그 기체의 패널이
 열리고, Esc를 누르거나 선택 화면을 닫으면 앱이 끝납니다. 기체를 추가하려면 그 기체의 패널을 만들고
-`MSFS_PAP.cs`의 `Aircrafts.All`에 항목을 넣습니다.
+`MSFS_PAP.cs`의 `Aircrafts.All`에 항목을 넣습니다. 선택 화면 아래에는 저작권 문구가 있습니다.
 
 ### A320 패널 (FlyByWire A32NX)
 
@@ -90,6 +90,7 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 - `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
   부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
   그림, 앱이 시작할 때 그림)
+- `MSFS_PAP.ico`: 앱 아이콘(exe와 창), 빌드할 때 exe에 들어감. `icon\MakeIcon.cs`가 그립니다
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
 
@@ -110,7 +111,8 @@ Back to the picker: the grid button left of the window-mode and close buttons on
 top in full screen, or "기체 선택" in the right-click menu. The snapped pop-outs get their frames back while the
 picker is up, and go back into the same slots when the panel opens again. Click a card (or pick it with the arrow
 keys and press Enter) to open that aircraft's panel; Esc or closing the picker ends the app. An aircraft is added
-with its own panel and an entry in `Aircrafts.All` in `MSFS_PAP.cs`.
+with its own panel and an entry in `Aircrafts.All` in `MSFS_PAP.cs`. The picker shows the copyright notice at its
+bottom.
 
 ### The A320 panel (FlyByWire A32NX)
 
@@ -182,6 +184,8 @@ folder.
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out
   windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts)
+- `MSFS_PAP.ico`: the app's icon (the exe's and the windows'), embedded in the exe by the build; drawn by
+  `icon\MakeIcon.cs`
 - `build.cmd`: the build
 - `lib\`: the SimConnect libraries (and the C++ runtime they use), embedded in the exe by the build
 

@@ -42,11 +42,44 @@ using System.Windows.Forms;
 using Microsoft.FlightSimulator.SimConnect;
 using Timer = System.Windows.Forms.Timer;
 
+// the exe's file properties (Details)
+[assembly: System.Reflection.AssemblyTitle(PanelApp.Name)]
+[assembly: System.Reflection.AssemblyProduct(PanelApp.Name + " (MSFS Panel and Pedestal)")]
+[assembly: System.Reflection.AssemblyCopyright(PanelApp.Copyright)]
+
 // ========================================================================================== start
 static class PanelApp
 {
     // the app's name: its exe, its settings file, its libraries' folder, its client name in the sim, window titles
     public const string Name = "MSFS_PAP";
+    // the copyright notice, as in LICENSE and the READMEs: the picker shows it, and the exe's properties
+    public const string Copyright = "Copyright (c) 2026 tr43wq. All rights reserved.";
+    public static readonly string[] Terms = {
+        "저작권은 저작자 tr43wq에게 있습니다. 누구나 무료로 사용할 수 있지만,",
+        "복제본·수정본 배포, 판매, 다른 프로젝트에 넣기는 저작자의 허락이 필요합니다.",
+        "있는 그대로 제공되며 보증하지 않습니다." };
+
+    // the windows' icon: MSFS_PAP.ico, which build.cmd embeds (also as the exe's own icon); null in a build
+    // without it, whose windows keep the usual one
+    static Icon icon;
+    static bool iconTried;
+    public static Icon AppIcon
+    {
+        get
+        {
+            if (!iconTried)
+            {
+                iconTried = true;
+                try
+                {
+                    using (Stream s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(Name + ".ico"))
+                        if (s != null) icon = new Icon(s);
+                }
+                catch (Exception) { }
+            }
+            return icon;
+        }
+    }
 
     [STAThread]
     static void Main(string[] args)
@@ -285,7 +318,7 @@ static class Aircrafts
 // the monitor it is on; it opens in the middle of the one the pointer is on.
 class AircraftPicker : Form
 {
-    const float PadX = 40, HeadH = 120, CardW = 220, CardH = 236, Gap = 24, FootH = 64;
+    const float PadX = 40, HeadH = 120, CardW = 220, CardH = 236, Gap = 24, FootH = 64, CopyH = 104;   // CopyH: the copyright under the keys line
     const int PerRow = 3;
     const string Kor = "Malgun Gothic", Num = "Bahnschrift";
     static readonly Color Back = Color.FromArgb(20, 23, 28), Card = Color.FromArgb(40, 46, 57), CardHot = Color.FromArgb(54, 62, 76),
@@ -317,6 +350,7 @@ class AircraftPicker : Form
     AircraftPicker()
     {
         Text = PanelApp.Name + " - 기체 선택";
+        if (PanelApp.AppIcon != null) Icon = PanelApp.AppIcon;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.Manual;
@@ -327,7 +361,7 @@ class AircraftPicker : Form
         cols = Math.Min(PerRow, cards);
         int rows = (cards + cols - 1) / cols;
         lw = 2 * PadX + cols * CardW + (cols - 1) * Gap;
-        lh = HeadH + rows * CardH + (rows - 1) * Gap + FootH;
+        lh = HeadH + rows * CardH + (rows - 1) * Gap + FootH + CopyH;
         Point at = Cursor.Position;
         scale = DpiAt(at) / 96f;
         ClientSize = new Size((int)Math.Round(lw * scale), (int)Math.Round(lh * scale));
@@ -432,7 +466,12 @@ class AircraftPicker : Form
         Write(g, "패널을 열 기체를 고르세요", PadX, 88, 14, Dim, false, Kor, false);
         for (int i = 0; i < list.Length; i++) DrawCard(g, CardRect(i), list[i], i == sel);
         DrawToCome(g, CardRect(list.Length));
-        Write(g, "클릭 또는 Enter: 열기      Esc: 닫기", PadX, lh - FootH / 2, 12, Faint, false, Kor, false);
+        Write(g, "클릭 또는 Enter: 열기      Esc: 닫기", PadX, lh - CopyH - FootH / 2, 12, Faint, false, Kor, false);
+        // the copyright, under a line
+        float y = lh - CopyH;
+        using (Pen line = new Pen(Card, 1.5f)) g.DrawLine(line, PadX, y, lw - PadX, y);
+        Write(g, PanelApp.Copyright, PadX, y + 24, 12, Dim, false, Num, false);
+        for (int i = 0; i < PanelApp.Terms.Length; i++) Write(g, PanelApp.Terms[i], PadX, y + 48 + i * 19, 12, Dim, false, Kor, false);
     }
 
     static void DrawCard(Graphics g, RectangleF r, Aircraft a, bool hot)
@@ -652,6 +691,7 @@ class PanelForm : Form
     public PanelForm()
     {
         Text = PanelApp.Name + " - A320";
+        if (PanelApp.AppIcon != null) Icon = PanelApp.AppIcon;
         BackColor = Color.Black;
         KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
