@@ -654,6 +654,9 @@ abstract class PanelWindow : Form
     }
 
     // ---------------------------------------------------------------- window state
+    // how far down the strip with the window buttons reaches in full screen (TitleStrip)
+    public virtual int StripHeight { get { return Math.Max(28, (int)Math.Round(Height * 0.037)); } }
+
     // Full screen: no title bar, the whole monitor including the taskbar's strip. The window is kept on top
     // (with the snapped pop-outs above it), else the taskbar comes back over it whenever another window,
     // such as the sim, is clicked.
@@ -1645,7 +1648,7 @@ class TitleStrip : Form
             return;
         }
         Rectangle b = panel.Bounds;
-        Rectangle band = new Rectangle(b.Left, b.Top, b.Width, Math.Max(28, (int)Math.Round(b.Height * 0.037)));
+        Rectangle band = new Rectangle(b.Left, b.Top, b.Width, panel.StripHeight);
         bool inBand = band.Contains(Cursor.Position);
         if (!Visible)
         {
@@ -5619,15 +5622,15 @@ sealed class GCtl
 // A G1000 unit: its measures, its controls, and drawing it (in the unit's own coordinates).
 static class G1000
 {
-    public const float W = 960, H = 646, SX = 96, SY = 6, SW = 768, SH = 576;   // the unit; the screen in it
-    public const float STICK = 44;       // radius of the RANGE stick with its arrows
+    public const float W = 960, H = 646, SX = 80, SY = 5, SW = 800, SH = 600;   // the unit; the screen in it
+    public const float STICK = 36;       // radius of the RANGE stick with its arrows
     public static readonly string[] Units = { "PFD_1", "MFD_1" };
     public static readonly GCtl[] Controls = Make();
 
     static GCtl Key(float x, float y, float w, float h, string label, string ev) { return new GCtl { Is = GCtl.Kind.Key, X = x, Y = y, W = w, H = h, Label = label, Event = "AS1000_{U}_" + ev }; }
     static GCtl Ap(int col, int row, string label, string ev, string state)
     {
-        GCtl c = Key(col == 0 ? 25 : 69, 316 + row * 36, 42, 29, label, ev);
+        GCtl c = Key(col == 0 ? 21 : 58, 316 + row * 36, 35, 29, label, ev);
         if (state != null) { c.Is = GCtl.Kind.Toggle; c.State = state; }
         return c;
     }
@@ -5642,29 +5645,29 @@ static class G1000
         const float R = SX + SW;         // the right-hand column's left edge
         List<GCtl> l = new List<GCtl>();
         // left: NAV, heading, autopilot, altitude
-        l.Add(Knob(63, 26, 21, 0, "NAV_Volume", null, null));
-        l.Add(Key(63, 72, 50, 27, "swap", "NAV_Swap"));
-        l.Add(Knob(47, 150, 38, 23, "NAV_Mhz", "NAV_Khz", "NAV_Khz_Button"));
-        l.Add(Knob(47, 250, 29, 0, "Heading", null, "Heading_Sync"));
+        l.Add(Knob(54, 26, 20, 0, "NAV_Volume", null, null));
+        l.Add(Key(50, 72, 48, 27, "swap", "NAV_Swap"));
+        l.Add(Knob(39, 150, 36, 22, "NAV_Mhz", "NAV_Khz", "NAV_Khz_Button"));
+        l.Add(Knob(39, 250, 29, 0, "Heading", null, "Heading_Sync"));
         l.Add(Ap(0, 0, "AP", "AP_{N}", "AP")); l.Add(Ap(1, 0, "FD", "FD_0_Mode", "FD"));
         l.Add(Ap(0, 1, "HDG", "Heading_Mode", "HDG")); l.Add(Ap(1, 1, "ALT", "Altitude_Button", "ALT"));
         l.Add(Ap(0, 2, "NAV", "NAV_Mode", "NAV")); l.Add(Ap(1, 2, "VNV", "VNAV_Mode", "VNV"));
         l.Add(Ap(0, 3, "APR", "Approach_Button", "APR")); l.Add(Ap(1, 3, "BC", "Backcourse_Button", "BC"));
         l.Add(Ap(0, 4, "VS", "VS_Mode", "VS")); l.Add(Ap(1, 4, "NOSE\nUP", "VS_UP", null));
         l.Add(Ap(0, 5, "FLC", "FLC_Button", "FLC")); l.Add(Ap(1, 5, "NOSE\nDN", "VS_DN", null));
-        l.Add(Knob(47, 591, 38, 23, "Altitude_1000", "Altitude_100", null));
+        l.Add(Knob(39, 591, 36, 22, "Altitude_1000", "Altitude_100", null));
         // right: COM, course and altimeter setting, range, page keys, FMS
-        l.Add(Knob(R + 33, 26, 21, 0, "COM_Volume", null, null));
-        GCtl swap = Key(R + 33, 72, 50, 27, "swap", "COM_Swap"); swap.Is = GCtl.Kind.Held; l.Add(swap);
-        l.Add(Knob(R + 49, 150, 38, 23, "COM_Mhz", "COM_Khz", "COM_Khz_Button"));
-        l.Add(Knob(R + 49, 258, 36, 22, "Baro", "Course", "Course_Button"));
-        l.Add(new GCtl { Is = GCtl.Kind.Stick, X = R + 49, Y = 364, W = 21, Event = "AS1000_{U}_Range_Zoom", Push = "AS1000_{U}_Range_Cursor" });
-        l.Add(Key(R + 27, 441, 42, 29, "direct", "DirectTo")); l.Add(Key(R + 71, 441, 42, 29, "MENU", "Menu"));
-        l.Add(Key(R + 27, 475, 42, 29, "FPL", "FlightPlan")); l.Add(Key(R + 71, 475, 42, 29, "PROC", "Procedure"));
-        GCtl clr = Key(R + 27, 509, 42, 29, "CLR", "Clear"); clr.Is = GCtl.Kind.Held; l.Add(clr);
-        l.Add(Key(R + 71, 509, 42, 29, "ENT", "Enter"));
-        l.Add(Knob(R + 49, 591, 38, 23, "FMS_Outer", "FMS_Inner", "FMS_Inner_Button"));
-        for (int i = 1; i <= 12; i++) l.Add(Key(SX + 64 * i - 32, 615, 50, 29, "soft", "Softkey_" + i));
+        l.Add(Knob(R + 26, 26, 20, 0, "COM_Volume", null, null));
+        GCtl swap = Key(R + 26, 72, 40, 27, "swap", "COM_Swap"); swap.Is = GCtl.Kind.Held; l.Add(swap);
+        l.Add(Knob(R + 41, 150, 36, 22, "COM_Mhz", "COM_Khz", "COM_Khz_Button"));
+        l.Add(Knob(R + 41, 258, 35, 21, "Baro", "Course", "Course_Button"));
+        l.Add(new GCtl { Is = GCtl.Kind.Stick, X = R + 41, Y = 364, W = 18, Event = "AS1000_{U}_Range_Zoom", Push = "AS1000_{U}_Range_Cursor" });
+        l.Add(Key(R + 22, 441, 35, 29, "direct", "DirectTo")); l.Add(Key(R + 59, 441, 35, 29, "MENU", "Menu"));
+        l.Add(Key(R + 22, 475, 35, 29, "FPL", "FlightPlan")); l.Add(Key(R + 59, 475, 35, 29, "PROC", "Procedure"));
+        GCtl clr = Key(R + 22, 509, 35, 29, "CLR", "Clear"); clr.Is = GCtl.Kind.Held; l.Add(clr);
+        l.Add(Key(R + 59, 509, 35, 29, "ENT", "Enter"));
+        l.Add(Knob(R + 41, 591, 36, 22, "FMS_Outer", "FMS_Inner", "FMS_Inner_Button"));
+        for (int i = 1; i <= 12; i++) l.Add(Key(SX + SW / 12 * (i - 0.5f), 626, 54, 27, "soft", "Softkey_" + i));
         return l.ToArray();
     }
 
@@ -5727,24 +5730,47 @@ static class G1000
         Text(g, "팝업창을 여기로 끌어다 놓으세요", SX + SW / 2, SY + SH / 2 + 34, 20, Hint, "Malgun Gothic", FontStyle.Regular);
 
         const float R = SX + SW;
-        Text(g, "VOL", 22, 26, 12, Ink);
-        Text(g, "NAV", 47, 101, 15, Ink);
-        Text(g, "PUSH 1-2", 47, 197, 10, Dim);
-        Text(g, "HDG", 47, 212, 15, Ink);
-        Text(g, "PUSH HDG SYNC", 47, 288, 10, Dim);
-        Text(g, "ALT", 47, 542, 15, Ink);
-        Text(g, "VOL", R + 74, 26, 12, Ink);
-        Text(g, "EMERG", R + 77, 68, 9, Dim); Text(g, "HOLD", R + 77, 79, 9, Dim);
-        Text(g, "COM", R + 49, 101, 15, Ink);
-        Text(g, "PUSH 1-2", R + 49, 197, 10, Dim);
-        Text(g, "CRS / BARO", R + 49, 213, 14, Ink);
-        Text(g, "PUSH CRS CTR", R + 49, 303, 10, Dim);
-        Text(g, "RANGE", R + 49, 316, 13, Ink);
-        Text(g, "-", R + 11, 333, 16, Ink); Text(g, "+", R + 87, 333, 16, Ink);
-        Text(g, "PUSH PAN", R + 49, 417, 10, Dim);
-        Text(g, "HOLD CLR: MAP", R + 49, 530, 9, Dim);
-        Text(g, "FMS", R + 49, 543, 14, Ink);
-        Text(g, "PUSH CRSR", R + 49, 637, 10, Dim);
+        Text(g, "VOL", 17, 26, 11, Ink);
+        Text(g, "NAV", 39, 101, 15, Ink);
+        Text(g, "PUSH 1-2", 39, 197, 10, Dim);
+        Text(g, "HDG", 39, 212, 15, Ink);
+        Text(g, "PUSH HDG SYNC", 39, 288, 9, Dim);
+        Text(g, "ALT", 39, 542, 15, Ink);
+        Text(g, "VOL", R + 63, 26, 11, Ink);
+        Text(g, "EMERG", R + 62, 68, 8.5f, Dim); Text(g, "HOLD", R + 62, 79, 8.5f, Dim);
+        Text(g, "COM", R + 41, 101, 15, Ink);
+        Text(g, "PUSH 1-2", R + 41, 197, 10, Dim);
+        Text(g, "CRS / BARO", R + 41, 213, 12, Ink);
+        Text(g, "PUSH CRS CTR", R + 41, 303, 9, Dim);
+        Text(g, "RANGE", R + 41, 316, 13, Ink);
+        Text(g, "-", R + 10, 333, 16, Ink); Text(g, "+", R + 72, 333, 16, Ink);
+        Text(g, "PUSH PAN", R + 41, 417, 10, Dim);
+        Text(g, "HOLD CLR: MAP", R + 41, 530, 9, Dim);
+        Text(g, "FMS", R + 41, 543, 14, Ink);
+        Text(g, "PUSH CRSR", R + 41, 637, 10, Dim);
+    }
+
+    // the piece of panel over unit u, h high: a plate with screws, louvres and a name
+    public static void DrawTop(Graphics g, int u, float h)
+    {
+        Fill(g, new RectangleF(2, 3, W - 4, h - 4), 8, Color.FromArgb(62, 66, 72), Color.FromArgb(36, 39, 43), Color.FromArgb(84, 88, 94));
+        using (Pen p = new Pen(Color.FromArgb(40, 255, 255, 255), 1)) g.DrawLine(p, 10, 5, W - 10, 5);
+        float y = h / 2 + 1;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float x = W / 2 + side * (W / 2 - 20);
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(x - 7, y - 7, 14, 14), Color.FromArgb(150, 154, 160), Color.FromArgb(62, 65, 70), 60f)) g.FillEllipse(b, x - 6.5f, y - 6.5f, 13, 13);
+            using (Pen p = new Pen(Color.FromArgb(20, 21, 23), 1.2f)) g.DrawEllipse(p, x - 6.5f, y - 6.5f, 13, 13);
+            using (Pen p = new Pen(Color.FromArgb(28, 30, 32), 2)) { g.DrawLine(p, x - 3, y - 3, x + 3, y + 3); g.DrawLine(p, x - 3, y + 3, x + 3, y - 3); }
+            for (int i = 0; i < 3; i++)
+            {
+                RectangleF r = new RectangleF(side < 0 ? 60 : W - 60 - 270, y - 10 + i * 8, 270, 4);
+                Fill(g, r, 2, Color.FromArgb(8, 8, 9), Color.FromArgb(20, 21, 23), Color.FromArgb(22, 24, 26));
+                using (Pen p = new Pen(Color.FromArgb(48, 255, 255, 255), 1)) g.DrawLine(p, r.Left + 3, r.Bottom + 1, r.Right - 3, r.Bottom + 1);
+            }
+        }
+        Fill(g, new RectangleF(W / 2 - 88, y - 11, 176, 22), 4, Color.FromArgb(24, 25, 27), Color.FromArgb(32, 34, 36), Color.FromArgb(104, 108, 114));
+        Text(g, u == 0 ? "SKYHAWK 172" : "G1000", W / 2, y + 1, 13, Ink);
     }
 
     // a control: hot, the part under the pointer (0 none); down, it is pressed; a1 / a2, how far its outer (or only)
@@ -5758,8 +5784,8 @@ static class G1000
         }
         else if (c.Is == GCtl.Kind.Stick)
         {
-            Arrow(g, c.X - 34, c.Y, 180, hot == 3); Arrow(g, c.X + 34, c.Y, 0, hot == 4);
-            Arrow(g, c.X, c.Y - 34, 270, hot == 5); Arrow(g, c.X, c.Y + 34, 90, hot == 6);
+            Arrow(g, c.X - 28, c.Y, 180, hot == 3); Arrow(g, c.X + 28, c.Y, 0, hot == 4);
+            Arrow(g, c.X, c.Y - 28, 270, hot == 5); Arrow(g, c.X, c.Y + 28, 90, hot == 6);
             Ring(g, c.X, c.Y, c.W, a1, hot == 2, down && hot == 2);
         }
         else DrawKey(g, c, hot > 0, down);
@@ -5811,7 +5837,7 @@ static class G1000
                     break;
                 default:
                     int n = c.Label.IndexOf('\n');
-                    if (n < 0) Text(g, c.Label, c.X, y + 1, 13, Ink);
+                    if (n < 0) Text(g, c.Label, c.X, y + 1, 11.5f, Ink);
                     else { Text(g, c.Label.Substring(0, n), c.X, y - 5, 10, Ink); Text(g, c.Label.Substring(n + 1), c.X, y + 6, 10, Ink); }
                     break;
             }
@@ -5846,17 +5872,16 @@ sealed class LCtl
 // sim says. CABIN PWR 12V does nothing in the sim's cockpit either: it is only drawn.
 static class Lower
 {
-    public const float H = 384, AudioH = 48;                    // of the panel, and of the audio panel over it
+    public const float H = 344, AudioH = 48;                    // of the panel, and of the audio panel over it
     public static readonly float[] Wide = { 1140, 780, 960, 960 };
     const float GX = 519, GDX = 244, GY = 117;                // the instruments: first centre, spacing
     const float GR = 84, GS = 1.274f;                         // their radius as they are drawn, and how much larger they are shown
-    const float MX = 143, MY = 313;                           // the key
-    const float TX = 846, TY = 334;                           // the fuel selector
-    const float PullTop = 96, PullBottom = 306;               // a pull lever's knob at the ends of its travel
-    const float FlapTop = 92, FlapStep = 70, FlapX = 526;
-    const float TrimTop = 66, TrimBottom = 320;
+    const float SlideY = 294;                                 // the magnetos' and the fuel selector's sliders:
+    const float MX = 41, MStep = 51, TX = 728, TStep = 118;   // their first positions, and how far apart they are
+    const float PullTop = 96, PullBottom = 266;               // a pull lever's knob at the ends of its travel
+    const float FlapTop = 92, FlapStep = 57, FlapX = 526;
+    const float TrimTop = 66, TrimBottom = 280;
     const double TrimMin = -46.43, TrimMax = 100, TakeOff = 10.7;   // the trim's range in percent (13 deg down, 28 up); its mark (3 deg up)
-    static readonly float[] MagAngle = { -84, -42, 0, 42, 84 }, TankAngle = { -90, 0, 90 };
     static readonly Color Red = Color.FromArgb(196, 40, 44), Green = Color.FromArgb(70, 200, 110), Amber = Color.FromArgb(235, 190, 60);
     public static readonly LCtl[] Controls = Make();
 
@@ -5869,20 +5894,20 @@ static class Lower
         for (int i = 0; i < 8; i++)
             l.Add(new LCtl { Is = i == 7 ? LCtl.Kind.Dead : LCtl.Kind.Toggle, Box = i < 5 ? new RectangleF(12 + i * 74, 42, 72, 78) : new RectangleF(12 + (i - 5) * 96, 134, 92, 78),
                 Label = lights[i, 0], Key = lights[i, 1], Event = lights[i, 2], Face = i == 6 ? Color.FromArgb(40, 130, 60) : Color.FromArgb(222, 224, 226) });
-        l.Add(new LCtl { Is = LCtl.Kind.Mag, Box = new RectangleF(32, 258, 222, 116), Key = "MAG", Event = "ENGINE_Magneto_1" });
-        l.Add(new LCtl { Is = LCtl.Kind.Brake, Box = new RectangleF(316, 258, 140, 116), Key = "PARK", Event = "LANDING_GEAR_ParkingBrake" });
+        l.Add(new LCtl { Is = LCtl.Kind.Mag, Box = new RectangleF(16, 258, 254, 74), Key = "MAG", Event = "ENGINE_Magneto_1" });
+        l.Add(new LCtl { Is = LCtl.Kind.Brake, Box = new RectangleF(316, 258, 140, 76), Key = "PARK", Event = "LANDING_GEAR_ParkingBrake" });
         l.Add(Small(0, "TASCAL", "INSTRUMENT_Airspeed_Calibrator", 0.5, 0, 30));
         l.Add(Small(1, "BARS", "INSTRUMENT_Attitude_Indicator_Bars", 2, -100, 100));
         l.Add(Small(2, "BAROMB", "INSTRUMENT_Altimeter_2", 0.338639, 955, 1060));
-        l.Add(new LCtl { Is = LCtl.Kind.Tank, Box = new RectangleF(686, 240, 320, 136), Key = "TANK", Event = "FUEL_Selector_1" });
-        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(1024, 256, 76, 104), Key = "VALVE", Event = "FUEL_Cutoff_1", OutIsOn = false, Face = Red });
-        l.Add(new LCtl { Is = LCtl.Kind.Trim, Half = 1, Box = new RectangleF(14, 52, 138, 286), Key = "TRIM", Event = "HANDLING_ElevatorTrim_Wheel" });
-        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(200, 52, 80, 318), Key = "THR", Event = "ENGINE_Throttle_1", Face = Color.FromArgb(46, 47, 50) });
-        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(328, 52, 80, 318), Key = "MIX", Event = "FUEL_Mixture_1", Button = true, Face = Red });
-        l.Add(new LCtl { Is = LCtl.Kind.Flaps, Half = 1, Box = new RectangleF(428, 58, 138, 288), Key = "FLAPS", Event = "HANDLING_Flaps" });
-        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(531, 256, 76, 104), Key = "ASTAT", Event = "SAFETY_Alternate_Static_Air", OutIsOn = true, Face = Red });
-        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(586, 52, 84, 318), Key = "CABHT", Event = "PASSENGER_Cabin_Heat_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
-        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(682, 52, 84, 318), Key = "CABAIR", Event = "PASSENGER_Cabin_Air_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
+        l.Add(new LCtl { Is = LCtl.Kind.Tank, Box = new RectangleF(669, 258, 354, 74), Key = "TANK", Event = "FUEL_Selector_1" });
+        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(1024, 256, 76, 80), Key = "VALVE", Event = "FUEL_Cutoff_1", OutIsOn = false, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Trim, Half = 1, Box = new RectangleF(14, 52, 138, 246), Key = "TRIM", Event = "HANDLING_ElevatorTrim_Wheel" });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(200, 52, 80, 278), Key = "THR", Event = "ENGINE_Throttle_1", Face = Color.FromArgb(46, 47, 50) });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(328, 52, 80, 278), Key = "MIX", Event = "FUEL_Mixture_1", Button = true, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Flaps, Half = 1, Box = new RectangleF(428, 58, 138, 248), Key = "FLAPS", Event = "HANDLING_Flaps" });
+        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(531, 256, 76, 80), Key = "ASTAT", Event = "SAFETY_Alternate_Static_Air", OutIsOn = true, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(586, 52, 84, 278), Key = "CABHT", Event = "PASSENGER_Cabin_Heat_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(682, 52, 84, 278), Key = "CABAIR", Event = "PASSENGER_Cabin_Air_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
         string[,] audio = { { "COM1\nMIC", "COM1T", "COM_1_Mic" }, { "COM1", "COM1R", "COM_1" }, { "COM2\nMIC", "COM2T", "COM_2_Mic" }, { "COM2", "COM2R", "COM_2" },
             { "COM3\nMIC", null, null }, { "COM3", null, null }, { "COM\n1/2", null, null }, { "TEL", null, null },
             { "PA", null, "PA" }, { "SPKR", "SPKR", "SPKR" }, { "MKR\nMUTE", "MKR", "MKR" }, { "HI\nSENS", "HISENS", "HI" },
@@ -5924,24 +5949,11 @@ static class Lower
         float t = (float)(Math.Max(0, Math.Min(100, v)) / 100);
         return c.OutIsOn ? PullTop + t * (PullBottom - PullTop) : PullBottom - t * (PullBottom - PullTop);
     }
-    // the key position (0 OFF, 1 R, 2 L, 3 BOTH, 4 START) and the tank (0 left, 1 both, 2 right) nearest a point;
-    // the tank is -1 on the selector's title, which chooses nothing
-    public static int MagAt(PointF p) { return Nearest(MagAngle, p.X - MX, p.Y - MY); }
-    public static int TankAt(PointF p) { return p.Y < 260 && p.X < 780 ? -1 : Nearest(TankAngle, p.X - TX, p.Y - TY); }
-    // on the key or the selector's handle itself, not on the positions round it
-    public static bool OnHandle(LCtl c, PointF p)
-    {
-        bool mag = c.Is == LCtl.Kind.Mag;
-        float dx = p.X - (mag ? MX : TX), dy = p.Y - (mag ? MY : TY), r = mag ? 30 : 44;
-        return dx * dx + dy * dy <= r * r;
-    }
-    static int Nearest(float[] angles, float dx, float dy)
-    {
-        double a = Math.Atan2(dx, -dy) * 180 / Math.PI;
-        int best = 0;
-        for (int i = 1; i < angles.Length; i++) if (Math.Abs(a - angles[i]) < Math.Abs(a - angles[best])) best = i;
-        return best;
-    }
+    // the key position (0 OFF, 1 R, 2 L, 3 BOTH, 4 START) and the tank (0 left, 1 both, 2 right) nearest a point
+    public static int MagAt(PointF p) { return Math.Max(0, Math.Min(4, (int)Math.Round((p.X - MX) / MStep))); }
+    public static int TankAt(PointF p) { return Math.Max(0, Math.Min(2, (int)Math.Round((p.X - TX) / TStep))); }
+    // how far apart the positions of such a slider are
+    public static float SlideStep(LCtl c) { return c.Is == LCtl.Kind.Mag ? MStep : TStep; }
     public static int FlapAt(PointF p) { return Math.Max(0, Math.Min(3, (int)Math.Round((p.Y - FlapTop) / FlapStep))); }
     public static double ClampTrim(double v) { return Math.Max(TrimMin, Math.Min(TrimMax, v)); }
 
@@ -5960,6 +5972,19 @@ static class Lower
     static void Slot(Graphics g, float x, float y0, float y1, float w)
     {
         G1000.Fill(g, new RectangleF(x - w / 2, y0, w, y1 - y0), w / 2, Color.FromArgb(8, 8, 9), Color.FromArgb(16, 17, 18), Color.FromArgb(70, 73, 78));
+    }
+
+    // the track of a slider with n positions, a mark at each
+    static void Track(Graphics g, float x, float step, int n)
+    {
+        for (int i = 0; i < n; i++)
+            using (Pen p = new Pen(G1000.Dim, 1.5f)) g.DrawLine(p, x + i * step, SlideY - 13, x + i * step, SlideY + 13);
+        G1000.Fill(g, new RectangleF(x - 14, SlideY - 6, (n - 1) * step + 28, 12), 6, Color.FromArgb(8, 8, 9), Color.FromArgb(16, 17, 18), Color.FromArgb(70, 73, 78));
+    }
+    static void Slider(Graphics g, float x, float w, Color top, Color bottom, Color edge)
+    {
+        G1000.Fill(g, new RectangleF(x - w / 2, SlideY - 16, w, 32), 6, top, bottom, edge);
+        using (Pen p = new Pen(Color.FromArgb(50, 50, 52), 2)) g.DrawLine(p, x, SlideY - 10, x, SlideY + 10);
     }
 
     static void Label(Graphics g, string s, float x, float y, float size) { G1000.Text(g, s, x, y, size, G1000.Ink); }
@@ -5984,49 +6009,42 @@ static class Lower
         {
             Box(g, 8, 6, 380, 222, true);
             Label(g, "LIGHTS", 198, 22, 13);
-            Box(g, 8, 236, 270, 142, false);
-            Label(g, "MAGNETOS", MX, 249, 13);
+            Box(g, 8, 236, 270, 102, false);
+            Label(g, "MAGNETOS", 143, 249, 13);
             string[] mag = { "OFF", "R", "L", "BOTH", "START" };
-            for (int i = 0; i < 5; i++)
-            {
-                double a = MagAngle[i] * Math.PI / 180;
-                Label(g, mag[i], MX + (float)Math.Sin(a) * 66, MY - (float)Math.Cos(a) * 48, 12);
-            }
-            Faint(g, "START: HOLD", MX, 366, 10);
-            Box(g, 286, 236, 200, 142, false);
+            for (int i = 0; i < 5; i++) Label(g, mag[i], MX + i * MStep, 270, 12);
+            Track(g, MX, MStep, 5);
+            Faint(g, "START: HOLD", MX + 4 * MStep - 8, 322, 10);
+            Box(g, 286, 236, 200, 102, false);
             Label(g, "PARKING BRAKE", 386, 249, 13);
-            Box(g, 494, 236, 150, 142, false);
-            Label(g, "ALT STATIC AIR", 569, 249, 13); Faint(g, "PULL ON", 569, 366, 10);
+            Box(g, 494, 236, 150, 102, false);
+            Label(g, "ALT STATIC AIR", 569, 249, 13); Faint(g, "PULL ON", 617, 281, 10);
             Box(g, 396, 6, 736, 222, true);
             for (int i = 0; i < 3; i++) { GraphicsState st = Larger(g, GX + i * GDX); Dial(g, i); g.Restore(st); }
-            Box(g, 652, 236, 480, 142, false);
-            Label(g, "FUEL SELECTOR", 716, 249, 13);
-            Label(g, "BOTH", TX, 248, 14); Faint(g, "ALL FLIGHT ATTITUDES", TX, 262, 9);
-            string[] side = { "LEFT", "RIGHT" };
-            for (int i = 0; i < 2; i++)
-            {
-                float x = TX + (i == 0 ? -118 : 118);
-                Label(g, side[i], x, TY - 10, 14); Faint(g, "LEVEL FLIGHT", x, TY + 6, 9); Faint(g, "ONLY", x, TY + 17, 9);
-            }
+            Box(g, 652, 236, 480, 102, false);
+            Label(g, "FUEL SELECTOR", TX + TStep, 249, 13);
+            string[] tank = { "LEFT", "BOTH", "RIGHT" };
+            Track(g, TX, TStep, 3);
+            for (int i = 0; i < 3; i++) { Label(g, tank[i], TX + i * TStep, 270, 13); Faint(g, i == 1 ? "ALL FLIGHT ATTITUDES" : "LEVEL FLIGHT ONLY", TX + i * TStep, 321, 9); }
             Label(g, "FUEL SHUTOFF", 1062, 249, 13);
             return;
         }
-        Box(g, 8, 6, 150, 372, false);
+        Box(g, 8, 6, 150, 332, false);
         Label(g, "ELEVATOR TRIM", 83, 22, 13);
-        Label(g, "NOSE DOWN", 83, 42, 11); Label(g, "NOSE UP", 83, 346, 11);
+        Label(g, "NOSE DOWN", 83, 42, 11); Label(g, "NOSE UP", 83, 306, 11);
         Slot(g, 46, TrimTop - 8, TrimBottom + 8, 14);
         float to = TrimY(TakeOff);
         using (Pen p = new Pen(G1000.Ink, 2)) g.DrawLine(p, 26, to, 38, to);
         G1000.Text(g, "T/O", 22, to - 9, 10, G1000.Ink);
-        Box(g, 166, 6, 120, 372, false);
+        Box(g, 166, 6, 120, 332, false);
         Label(g, "THROTTLE", 226, 22, 14); Faint(g, "PUSH OPEN", 226, 39, 10);
         Slot(g, 240, PullTop - 14, PullBottom + 14, 16);
         Faint(g, "OPEN", 190, PullTop, 11); Faint(g, "IDLE", 190, PullBottom, 11);
-        Box(g, 294, 6, 120, 372, false);
+        Box(g, 294, 6, 120, 332, false);
         Label(g, "MIXTURE", 354, 22, 14); Faint(g, "PULL LEAN", 354, 39, 10);
         Slot(g, 368, PullTop - 14, PullBottom + 14, 16);
         Faint(g, "RICH", 317, PullTop, 11); Faint(g, "CUTOFF", 317, PullBottom, 11);
-        Box(g, 422, 6, 150, 372, false);
+        Box(g, 422, 6, 150, 332, false);
         Label(g, "WING FLAPS", 497, 22, 14);
         Slot(g, FlapX, FlapTop - 12, FlapTop + 3 * FlapStep + 12, 16);
         string[] flap = { "UP", "10°", "20°", "FULL" }, speed = { null, "110 KIAS", "85 KIAS", "85 KIAS" };
@@ -6037,7 +6055,7 @@ static class Lower
             if (speed[i] != null) Faint(g, speed[i], 452, y + 15, 9);
             using (Pen p = new Pen(G1000.Dim, 1.5f)) g.DrawLine(p, 475, y, 485, y);
         }
-        Box(g, 580, 6, 192, 372, false);
+        Box(g, 580, 6, 192, 332, false);
         string[] cabin = { "CABIN HT", "CABIN AIR" };
         for (int i = 0; i < 2; i++)
         {
@@ -6111,28 +6129,20 @@ static class Lower
                 if (v > 0.5) using (Pen p = new Pen(Amber, 2.5f)) g.DrawEllipse(p, x - 15, y + 2, 30, 30);
                 break;
             case LCtl.Kind.Mag:
-            {
-                G1000.Ring(g, MX, MY, 28, 0, hot, down);
-                GraphicsState st = g.Save();
-                g.TranslateTransform(MX, MY);
-                g.RotateTransform(MagAngle[Math.Max(0, Math.Min(4, (int)Math.Round(v)))]);
-                G1000.Fill(g, new RectangleF(-5.5f, -25.5f, 11, 49), 5, Color.FromArgb(206, 180, 112), Color.FromArgb(136, 112, 60), Color.FromArgb(60, 48, 24));
-                using (SolidBrush b = new SolidBrush(Color.White)) g.FillRectangle(b, -1.5f, -23.5f, 3, 12);
-                g.Restore(st);
+                Slider(g, MX + Math.Max(0, Math.Min(4, (int)Math.Round(v))) * MStep, 22, Color.FromArgb(214, 188, 120), Color.FromArgb(136, 112, 60), edge);
                 break;
-            }
             case LCtl.Kind.Brake:
             {
                 // the handle stands upright when set and lies across when released
                 bool on = v > 0.5;
-                const float cy = 310;
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 24, cy - 24, 48, 48);
-                using (Pen p = new Pen(Color.FromArgb(90, 94, 100), 1.4f)) g.DrawEllipse(p, x - 24, cy - 24, 48, 48);
-                RectangleF bar = !on ? new RectangleF(x - 48, cy - 13, 96, 26) : new RectangleF(x - 13, cy - 48, 26, 96);
+                const float cy = 289;
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 19, cy - 19, 38, 38);
+                using (Pen p = new Pen(Color.FromArgb(90, 94, 100), 1.4f)) g.DrawEllipse(p, x - 19, cy - 19, 38, 38);
+                RectangleF bar = !on ? new RectangleF(x - 30, cy - 11, 60, 22) : new RectangleF(x - 11, cy - 30, 22, 60);
                 G1000.Fill(g, bar, 9, Color.FromArgb(96, 98, 102), Color.FromArgb(36, 37, 39), edge);
                 using (Pen p = new Pen(on ? Amber : Color.FromArgb(150, 154, 160), 3))
-                    if (!on) g.DrawLine(p, x - 36, cy, x + 36, cy); else g.DrawLine(p, x, cy - 36, x, cy + 36);
-                G1000.Text(g, on ? "SET" : "RELEASED", x, 367, 13, on ? Amber : G1000.Dim);
+                    if (!on) g.DrawLine(p, x - 21, cy, x + 21, cy); else g.DrawLine(p, x, cy - 21, x, cy + 21);
+                G1000.Text(g, on ? "SET" : "RELEASED", x, 328, 13, on ? Amber : G1000.Dim);
                 break;
             }
             case LCtl.Kind.Baro:
@@ -6142,11 +6152,11 @@ static class Lower
             case LCtl.Kind.PushPull:
             {
                 bool outside = (v > 0.5) == c.OutIsOn;
-                float ky = y + 30 + (outside ? 28 : 0);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 19, y + 11, 38, 38);
-                using (Pen p = new Pen(Color.FromArgb(140, 144, 150), 8)) g.DrawLine(p, x, y + 30, x, ky);
-                Knob(g, x, ky, 17, c.Face, hot, -1);
-                G1000.Text(g, c.Key == "VALVE" ? (outside ? "OFF" : "OPEN") : outside ? "ON" : "OFF", x, y + 94, 12, outside ? Amber : c.Key == "VALVE" ? Green : G1000.Dim);
+                float ky = y + 25 + (outside ? 20 : 0);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 18, y + 7, 36, 36);
+                using (Pen p = new Pen(Color.FromArgb(140, 144, 150), 8)) g.DrawLine(p, x, y + 25, x, ky);
+                Knob(g, x, ky, 16, c.Face, hot, -1);
+                G1000.Text(g, c.Key == "VALVE" ? (outside ? "OFF" : "OPEN") : outside ? "ON" : "OFF", x, y + 72, 12, outside ? Amber : c.Key == "VALVE" ? Green : G1000.Dim);
                 break;
             }
             case LCtl.Kind.Flaps:
@@ -6177,24 +6187,14 @@ static class Lower
                     int lum = 40 + (int)(70 * Math.Cos(a));
                     using (Pen p = new Pen(Color.FromArgb(lum, lum, lum + 3), 1 + 6 * (float)Math.Cos(a))) g.DrawLine(p, w.Left + 6, ry, w.Right - 6, ry);
                 }
-                G1000.Text(g, (v > 0.05 ? "UP " : v < -0.05 ? "DN " : "") + Math.Abs(v).ToString("0", CultureInfo.InvariantCulture) + " %", 83, 363, 12, G1000.Dim);
+                G1000.Text(g, (v > 0.05 ? "UP " : v < -0.05 ? "DN " : "") + Math.Abs(v).ToString("0", CultureInfo.InvariantCulture) + " %", 83, 323, 12, G1000.Dim);
                 break;
             }
             case LCtl.Kind.Tank:
             {
                 int at = Tank(v);
-                if (at < 0) { G1000.Text(g, "OFF", TX + 40, TY + 34, 12, Amber); at = 1; }
-                GraphicsState st = g.Save();
-                g.TranslateTransform(TX, TY);
-                g.RotateTransform(TankAngle[at]);
-                using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-18, -64, 36, 107), Color.FromArgb(236, 238, 240), Color.FromArgb(120, 123, 128), 90f))
-                using (Pen p = new Pen(edge, hot ? 2 : 1.2f))
-                {
-                    PointF[] arrow = { new PointF(0, -63), new PointF(12, 0), new PointF(17, 42), new PointF(-17, 42), new PointF(-12, 0) };
-                    g.FillPolygon(b, arrow); g.DrawPolygon(p, arrow);
-                }
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(28, 29, 31))) g.FillEllipse(b, -13, -13, 26, 26);
-                g.Restore(st);
+                if (at < 0) { G1000.Text(g, "OFF", TX + 1.5f * TStep, 270, 12, Amber); at = 1; }
+                Slider(g, TX + at * TStep, 30, Color.FromArgb(236, 238, 240), Color.FromArgb(120, 123, 128), edge);
                 break;
             }
         }
@@ -6234,7 +6234,7 @@ static class Lower
         float y = PullY(c, v);
         using (Pen p = new Pen(Color.FromArgb(150, 154, 160), c.OutIsOn ? 6 : 8)) if (y > PullTop) g.DrawLine(p, x, PullTop - 6, x, y);
         Knob(g, x, y, KnobR(c), c.Face, hot, c.Button ? pressed : -1);
-        G1000.Text(g, Math.Round(v).ToString(CultureInfo.InvariantCulture) + " %", x, 360, c.OutIsOn ? 12 : 14, G1000.Ink);
+        G1000.Text(g, Math.Round(v).ToString(CultureInfo.InvariantCulture) + " %", x, 320, c.OutIsOn ? 12 : 14, G1000.Ink);
     }
 
     // -------------------------------------------------------------- the standby instruments
@@ -6412,8 +6412,7 @@ class SkyhawkForm : PanelWindow
     int hotL = -1, downL = -1;
     readonly float[] pressed = new float[Lower.Controls.Length];   // how far the button in a lever's knob is in, 0 to 1
     int wheeled = -1, wheeledAt;         // the lever last moved with the wheel, and when
-    const float TurnPx = 32;             // the magneto key and the fuel selector dragged this far (logical) go one position on
-    int startAt;                         // the position they were in when taken
+    int startAt;                         // the position the magnetos' or the fuel selector's slider was in when taken
     double startV;                       // a lever's value when it was taken
     bool startUsed;                      // the key was held at START, let go at startEnd; startAgain: when BOTH was last sent
     int startEnd, startAgain;
@@ -6425,9 +6424,10 @@ class SkyhawkForm : PanelWindow
     static bool Ready { get { object o; return Feed.Connected && Feed.Values.TryGetValue("G1000", out o) && (bool)o; } }
     float CW { get { return stacked ? G1000.W : 2 * G1000.W; } }
     float CH { get { return stacked ? TallH : WideH; } }
-    static readonly float WideH = Lower.AudioH + G1000.H + Lower.H, TallH = 2 * (Lower.AudioH + G1000.H) + Lower.H * (Fit(0) + Fit(1));
+    const float Top_ = 40;               // the plate over the units, without controls: in full screen the window buttons appear there
+    static readonly float WideH = Top_ + Lower.AudioH + G1000.H + Lower.H, TallH = Top_ + 2 * (Lower.AudioH + G1000.H) + Lower.H * (Fit(0) + Fit(1));
     float UX(int u) { return stacked ? 0 : u * G1000.W; }
-    float UY(int u) { return stacked ? u * G1000.H : 0; }
+    float UY(int u) { return Top_ + (stacked ? u * G1000.H : 0); }
     const int Parts = 4;
     // Lower's parts: 0 and 1 at the bottom (in the tall arrangement the wide one is made smaller to fit), 2 and 3 over them
     static float Fit(int h) { return Math.Min(1, G1000.W / Lower.Wide[h]); }
@@ -6435,8 +6435,8 @@ class SkyhawkForm : PanelWindow
     float LX(int h) { return stacked ? (G1000.W - Lower.Wide[h] * Fit(h)) / 2 : h == 1 ? Lower.Wide[0] : h == 3 ? Lower.Wide[2] : 0; }
     float LY(int h)
     {
-        if (h > 1) return stacked ? 2 * G1000.H + (h - 2) * Lower.AudioH : G1000.H;
-        return stacked ? 2 * (Lower.AudioH + G1000.H) + h * Lower.H * Fit(0) : Lower.AudioH + G1000.H;
+        if (h > 1) return Top_ + (stacked ? 2 * G1000.H + (h - 2) * Lower.AudioH : G1000.H);
+        return Top_ + (stacked ? 2 * (Lower.AudioH + G1000.H) + h * Lower.H * Fit(0) : Lower.AudioH + G1000.H);
     }
 
     public SkyhawkForm()
@@ -6525,6 +6525,9 @@ class SkyhawkForm : PanelWindow
         Invalidate();
     }
 
+    // the strip stays over the plate at the top, off the units' uppermost knobs
+    public override int StripHeight { get { return Math.Max(20, Math.Min(base.StripHeight, (int)(oy + Top_ * k))); } }
+
     public override bool SlotShown(int i) { return i < 2; }
 
     public override Rectangle SlotScreenRect(int i)
@@ -6569,6 +6572,7 @@ class SkyhawkForm : PanelWindow
             {
                 b.Clear(Color.Black);
                 G1000.Quality(b);
+                for (int u = 0; u < (stacked ? 1 : 2); u++) { Origin(b, UX(u), 0, 1); G1000.DrawTop(b, u, Top_); }
                 for (int u = 0; u < 2; u++) { Unit(b, u); G1000.DrawUnit(b, u); }
                 for (int h = 0; h < Parts; h++) { Origin(b, LX(h), LY(h), LK(h)); Lower.DrawHalf(b, h); }
             }
@@ -6740,9 +6744,7 @@ class SkyhawkForm : PanelWindow
                 Ask(c, startV > 0.5 ? 0 : 1, startV > 0.5 ? 0 : 1);
                 break;
             case LCtl.Kind.Mag: case LCtl.Kind.Tank:
-                // a position is chosen at once; the handle waits for a drag
-                if (Lower.OnHandle(c, at)) { }
-                else if (c.Is == LCtl.Kind.Mag) AskMag(c, Lower.MagAt(at));
+                if (c.Is == LCtl.Kind.Mag) AskMag(c, Lower.MagAt(at));
                 else AskTank(c, Lower.TankAt(at));
                 startAt = c.Is == LCtl.Kind.Mag ? (int)Value(c.Key) : Lower.Tank(Value(c.Key));
                 if (startAt < 0) startAt = 1;
@@ -6769,7 +6771,7 @@ class SkyhawkForm : PanelWindow
         else if (c.Is == LCtl.Kind.Mag || c.Is == LCtl.Kind.Tank)
         {
             // left and right through the positions, back as well; START holds as long as the button is down
-            int to = startAt + (int)Math.Round(dx / TurnPx);
+            int to = startAt + (int)Math.Round(dx / LK(c.Half) / Lower.SlideStep(c));
             if (c.Is == LCtl.Kind.Mag) AskMag(c, Math.Max(0, Math.Min(4, to))); else AskTank(c, Math.Max(0, Math.Min(2, to)));
         }
         else if (c.Is == LCtl.Kind.Pull) AskPull(c, startV + (c.OutIsOn ? dy : -dy) / Lower.Travel() * 100);

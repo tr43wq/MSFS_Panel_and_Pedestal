@@ -81,7 +81,7 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 - 그 아래에는 조종석의 스위치, 레버, 예비 계기가 있고 시뮬레이터의 상태를 그대로 보여 줍니다.
   - 클릭: 조명, FUEL PUMP, PITOT HEAT, 주차 브레이크(손잡이가 세로면 SET, 가로면 RELEASED), FUEL SHUTOFF,
     ALT STATIC AIR. MAGNETOS, FUEL SELECTOR, WING FLAPS는 원하는 위치를 클릭합니다(휠로도 한 칸씩).
-    MAGNETOS와 FUEL SELECTOR는 잡고 좌우로 끌어도 한 칸씩 바뀝니다.
+    MAGNETOS와 FUEL SELECTOR는 가로 슬라이더라 손잡이를 좌우로 끌어도 됩니다.
   - MAGNETOS의 START는 누르고 있는 동안만 시동기가 돌고, 놓으면 BOTH로 돌아갑니다.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR, 엘리베이터 트림 휠은 위아래로 끌거나 휠을 돌립니다. MIXTURE와 CABIN
     손잡이의 가운데 버튼은 조종석처럼 레버를 움직이는 동안 들어갔다가 나옵니다.
@@ -90,6 +90,7 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
   - 플랩의 파란 삼각형은 플랩의 실제 위치입니다. CABIN PWR 12V는 시뮬레이터에 기능이 없어 그림만 있습니다.
 - 팝업창은 A320처럼 슬롯에 끌어다 놓습니다. 제목에 PFD / MFD가 있으면 알아서 자기 슬롯으로 갑니다.
 - 창의 위치와 전체 화면 여부는 `c172.`으로 시작하는 키로 따로 저장되고, 처음에는 A320 패널이 있던 자리에 열립니다.
+- 맨 위의 장식 판은 전체 화면에서 창 단추(기체 선택, 창 모드, 닫기)가 나타나는 자리라서 그 아래의 노브를 가리지 않습니다.
 - G1000이 있는 기체를 찾기 전까지는 "WAITING FOR THE SKYHAWK G1000"을 보여 줍니다.
 
 ### 실행
@@ -208,7 +209,7 @@ the sim.
 - Under it are the cockpit's switches, levers and standby instruments, showing what the sim says.
   - A click: the lights, FUEL PUMP, PITOT HEAT, the parking brake (its handle stands upright when set and lies across
     when released), FUEL SHUTOFF, ALT STATIC AIR. MAGNETOS, FUEL SELECTOR and WING FLAPS go to the position clicked, or a step a notch of
-    the wheel. MAGNETOS and FUEL SELECTOR can also be dragged left or right, position by position.
+    the wheel. MAGNETOS and FUEL SELECTOR are sliders and can also be dragged left or right.
   - START on the MAGNETOS runs the starter while it is held; let go, the key returns to BOTH.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR and the elevator trim wheel are dragged up and down, or turned with the
     mouse wheel. The button in the knobs of the MIXTURE and the CABIN levers goes in while they are moved, as in the
@@ -221,6 +222,8 @@ the sim.
 - Pop-outs are dropped onto the slots as on the A320; one whose title has PFD or MFD goes to its slot by itself.
 - The window's place and full screen are kept under keys of its own (`c172.`); the first time it opens where the
   A320's panel was.
+- The plate at the top is where the window buttons (aircraft picker, window mode, close) appear in full screen, so
+  that they do not cover the knobs under it.
 - Until an aircraft with the G1000 is found it shows "WAITING FOR THE SKYHAWK G1000".
 
 ### Running
