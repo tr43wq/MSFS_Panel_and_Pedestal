@@ -2,8 +2,9 @@
 // MSFS_PAP (MSFS Panel and Pedestal): a stand-alone panel window for aircraft in MSFS 2020. The whole app is this
 // one file; build.cmd compiles it (C# 5, .NET Framework 4, x64) into a single exe, MSFS_PAP.exe, that carries the
 // SimConnect libraries. It opens the panel of the aircraft opened last, or first a picker of the aircraft it has
-// panels for (only the A320 so far); a panel goes back to the picker from its menu or from the button strip of
-// full screen. The start (PanelApp .. AircraftPicker) and Native are common to all aircraft; the rest is the A320's.
+// panels for (the A320 and the Skyhawk); a panel goes back to the picker from its menu or from the button strip of
+// full screen. The start (PanelApp .. AircraftPicker), Feed, PanelWindow, TitleStrip, the pop-out windows and Sim's
+// connection are common to all aircraft; the last section is the Skyhawk's, the rest the A320's.
 // The A320's panel, for the FlyByWire A32NX:
 //   control column : its three panels are dragged by the grip in their top-left corner into any order, or to
 //                    the far end to put the column on the other side; its controls are worked with the mouse
@@ -19,12 +20,14 @@
 // Sections, in this order:
 //   start            PanelApp, Settings (MSFS_PAP.ini), Libs (SimConnect's libraries), Aircraft and Aircrafts
 //                    (the list), AircraftPicker
-//   window           Feed, PanelForm, Ghost, TitleStrip, Art, Painter, Pedestal (drawing the column)
+//   window           Feed, PanelWindow, PanelForm, Ghost, TitleStrip, Art, Painter, Pedestal (drawing the column)
 //   controls         Pedestal (the controls under the mouse), ThrottleMap
 //   overhead         Overhead: the overhead strip's switches and keys
 //   pop-out windows  Popups, DragOut, Native
 //   sim              Vars, Sim: SimConnect, the values read and the commands sent
 //   art              A320Art: the images of the column and the overhead strip, drawn when the app starts
+//   skyhawk          the Cessna 172 Skyhawk's panel (G1000): GCtl, G1000 (its units), LCtl, Lower (the switches, levers
+//                    and standby instruments under them), SkyhawkForm (its window)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -286,7 +289,8 @@ sealed class Aircraft
 }
 
 // The aircraft the picker offers, in its order. Another one is added with its own panel (window, sim side and art,
-// as PanelForm, Feed / Sim and A320Art are the A320's) and an entry here.
+// as PanelForm, Sim and A320Art are the A320's, and SkyhawkForm, G1000 and Sim's G1000 part the Skyhawk's) and an entry
+// here.
 static class Aircrafts
 {
     public static readonly Aircraft[] All =
@@ -296,8 +300,20 @@ static class Aircrafts
             Maker = "AIRBUS", Model = "A320", Addon = "FlyByWire A32NX", Platform = "MSFS 2020",
             Open = delegate
             {
-                Feed.Start();
+                Feed.Start(false);
                 PanelForm f = new PanelForm();
+                Application.Run(f);
+                Feed.Stop();
+                return f.ToPicker;
+            },
+        },
+        new Aircraft
+        {
+            Maker = "CESSNA", Model = "C172", Addon = "Skyhawk G1000", Platform = "MSFS 2020",
+            Open = delegate
+            {
+                Feed.Start(true);
+                SkyhawkForm f = new SkyhawkForm();
                 Application.Run(f);
                 Feed.Stop();
                 return f.ToPicker;
@@ -548,10 +564,11 @@ static class Feed
     static Thread thread;
     static volatile bool stop;
 
-    public static void Start()
+    // g1000: for the Skyhawk's panel, else for the A320's (Sim)
+    public static void Start(bool g1000)
     {
         if (thread != null) return;
-        Sim.AppInit();
+        Sim.AppInit(g1000);
         stop = false;
         thread = new Thread(Run);
         thread.IsBackground = true;
@@ -605,8 +622,125 @@ static class Feed
     }
 }
 
-// The layout works in logical units (1920 x 1080 for the full layout), scaled to the window with the aspect kept.
-class PanelForm : Form
+// What the panels' windows have in common: the slots for the sim's pop-outs (as Popups, DragOut and TitleStrip use
+// them), full screen, the z-order under the pop-outs, and going back to the aircraft picker.
+abstract class PanelWindow : Form
+{
+    protected Popups popups;             // made by the panel's constructor
+    protected ToolStripMenuItem fullItem;
+    protected bool fullScreen;
+    protected Rectangle normalBounds;    // the window's place outside full screen
+
+    // slots 0 .. 3 (a panel with fewer shows only its own): whether the layout shows slot i, its place in screen
+    // pixels (empty if not shown), and the slot a pop-out's title names (-1 for none)
+    public abstract bool SlotShown(int i);
+    public abstract Rectangle SlotScreenRect(int i);
+    public abstract int SlotFor(string title);
+    protected abstract void Relayout();                          // the window's size changed
+    protected virtual void MouseMoved(Point c, bool leftDown) { }
+    protected virtual void InputSeen() { }                       // a key or the mouse was used
+
+    public bool IsShown { get { return Visible && WindowState != FormWindowState.Minimized; } }
+    public bool FullScreen { get { return fullScreen; } }
+    protected static int Px(float v) { return (int)Math.Round(v); }
+    protected static string[] TitleWords(string title) { return Regex.Split(title.ToUpperInvariant(), "[^A-Z0-9/]+"); }
+
+    // is a saved window place still on a connected screen, and of a usable size?
+    protected static bool OnScreen(Rectangle b)
+    {
+        if (b.Width < 200 || b.Height < 150) return false;
+        foreach (Screen s in Screen.AllScreens) if (s.WorkingArea.IntersectsWith(b)) return true;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- window state
+    // Full screen: no title bar, the whole monitor including the taskbar's strip. The window is kept on top
+    // (with the snapped pop-outs above it), else the taskbar comes back over it whenever another window,
+    // such as the sim, is clicked.
+    protected void SetFullScreen(bool on)
+    {
+        if (on == fullScreen) return;
+        fullScreen = on;
+        if (on)
+        {
+            normalBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            Rectangle screen = Screen.FromControl(this).Bounds;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Bounds = screen;
+            TopMost = true;
+        }
+        else
+        {
+            TopMost = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = normalBounds;
+        }
+        fullItem.Checked = on;
+        Relayout();
+        popups.Follow();
+        popups.Raise();
+    }
+
+    public void ExitFullScreen() { SetFullScreen(false); }
+
+    // maximize (button, title bar double-click, Win+Up) goes to full screen
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_SYSCOMMAND = 0x0112, SC_MAXIMIZE = 0xF030, WM_WINDOWPOSCHANGING = 0x0046;
+        const int WM_MOUSEMOVE = 0x0200, MK_LBUTTON = 1;
+        // keys (WM_KEYDOWN .. WM_SYSDEADCHAR), the mouse (WM_MOUSEMOVE .. WM_MOUSEHWHEEL, WM_MOUSELEAVE): repaint
+        if ((m.Msg >= 0x0100 && m.Msg <= 0x0109) || (m.Msg >= 0x0200 && m.Msg <= 0x020E) || m.Msg == 0x02A3) InputSeen();
+        if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_MAXIMIZE)
+        {
+            SetFullScreen(true);
+            return;
+        }
+        if (m.Msg == WM_WINDOWPOSCHANGING && !fullScreen && popups != null) StayUnderPopups(m.LParam);
+        if (m.Msg == WM_MOUSEMOVE)
+        {
+            long lp = m.LParam.ToInt64();
+            MouseMoved(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)), (m.WParam.ToInt64() & MK_LBUTTON) != 0);
+        }
+        base.WndProc(ref m);
+    }
+
+    // In a normal window the snapped pop-outs are above the panel only by z-order, and a click on the panel
+    // (activation) would put it over them. So whenever the panel is about to go above the lowest shown
+    // pop-out, it goes directly under that one instead; when it comes to the top, the pop-outs are first
+    // brought there, so the panel still comes up over other programs' windows.
+    void StayUnderPopups(IntPtr lParam)
+    {
+        Native.WINDOWPOS wp = (Native.WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(Native.WINDOWPOS));
+        if ((wp.flags & Native.SWP_NOZORDER) != 0) return;
+        IntPtr after = wp.hwndInsertAfter;
+        long a = after.ToInt64();
+        if (a == 1 || a == -1 || a == -2) return;          // HWND_BOTTOM, HWND_TOPMOST, HWND_NOTOPMOST: left as asked
+        bool toTop = a == 0;
+        IntPtr low = popups.LowestShown(toTop);
+        Sim.AppTrace("z-order asked: after " + a.ToString("X") + " flags " + wp.flags.ToString("X") + ", lowest pop-out " + low.ToInt64().ToString("X"));
+        if (low == IntPtr.Zero || low == after) return;
+        if (!toTop && !Popups.AtOrAbove(after, low)) return;   // going under the pop-outs anyway
+        Sim.AppTrace("z-order: under the lowest pop-out instead");
+        wp.hwndInsertAfter = low;
+        Marshal.StructureToPtr(wp, lParam, false);
+    }
+
+    // the taskbar came up over the full-screen window: back on top of it
+    public void AboveTaskbar()
+    {
+        Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        popups.Raise();
+    }
+
+    // closed to go back to the aircraft picker (Aircrafts reads it once the window has closed)
+    public bool ToPicker { get; private set; }
+    public void BackToPicker() { ToPicker = true; Close(); }
+}
+
+// The A320's window. The layout works in logical units (1920 x 1080 for the full layout), scaled to the window with
+// the aspect kept.
+class PanelForm : PanelWindow
 {
     // PED_X: where ped_base and Pedestal put the column; it is drawn shifted to ColX when it sits on the left
     public const float W = 1920, H = 1080, PED_X = 1280, PED_W = 640;
@@ -631,8 +765,7 @@ class PanelForm : Form
     readonly ToolStripMenuItem pairMenu;
 
     readonly Art art;
-    readonly Popups popups;
-    readonly ToolStripMenuItem fullItem, sideItem;
+    readonly ToolStripMenuItem sideItem;
     float k = 1, ox, oy;                 // logical -> client pixels: x * k + ox
     Bitmap background;
     // The window's live parts: the column's panels 0 .. 2 and the overhead strip (STRIP). Each is repainted only
@@ -685,8 +818,6 @@ class PanelForm : Form
         float x = part == 0 ? cx : part == 1 ? sx : gx, w = part == 0 ? PED_W : part == 1 ? sw : gw;
         return left ? CW - x - w : x;
     }
-    bool fullScreen;
-    Rectangle normalBounds;
 
     public PanelForm()
     {
@@ -790,7 +921,7 @@ class PanelForm : Form
     }
 
     // ---------------------------------------------------------------- layout
-    void Relayout()
+    protected override void Relayout()
     {
         Size c = ClientSize;
         if (c.Width < 1 || c.Height < 1) return;
@@ -837,10 +968,10 @@ class PanelForm : Form
         if (fit == Fit.Two) row = at; else col = at;
         return true;
     }
-    public bool SlotShown(int i) { int col, row; return SlotCell(i, out col, out row); }
+    public override bool SlotShown(int i) { int col, row; return SlotCell(i, out col, out row); }
 
     // a display slot in screen pixels, 2 logical px inside the dividing lines; empty if it is not shown
-    public Rectangle SlotScreenRect(int i)
+    public override Rectangle SlotScreenRect(int i)
     {
         int col, row;
         if (!SlotCell(i, out col, out row)) return Rectangle.Empty;
@@ -850,9 +981,18 @@ class PanelForm : Form
         Point p = PointToScreen(new Point(x0, y0));
         return new Rectangle(p.X, p.Y, x1 - x0, y1 - y0);
     }
-    public bool IsShown { get { return Visible && WindowState != FormWindowState.Minimized; } }
-    public bool FullScreen { get { return fullScreen; } }
-    static int Px(float v) { return (int)Math.Round(v); }
+    // slot named by a title word: PFD 0, ND 1, EWD (E/WD) 2, SD 3; -1 for none
+    public override int SlotFor(string title)
+    {
+        foreach (string w in TitleWords(title))
+        {
+            if (w == "PFD") return 0;
+            if (w == "ND") return 1;
+            if (w == "EWD" || w == "E/WD") return 2;
+            if (w == "SD") return 3;
+        }
+        return -1;
+    }
 
     // ---------------------------------------------------------------- drawing
     protected override void OnPaint(PaintEventArgs e)
@@ -1118,10 +1258,12 @@ class PanelForm : Form
         Capture = true;
     }
 
+    protected override void InputSeen() { touched = true; }
+
     // Moves come here from WndProc with the button state the message carries. The carried panel follows the
     // pointer both ways: up and down it takes another place in the column; held near the other end of the
     // window (its centre in the far third) it takes the whole column to that side.
-    void MouseMoved(Point c, bool leftDown)
+    protected override void MouseMoved(Point c, bool leftDown)
     {
         PointF l = Logical(c);
         if (ctlPanel >= 0)
@@ -1327,86 +1469,6 @@ class PanelForm : Form
         return false;
     }
 
-    // ---------------------------------------------------------------- window state
-    // Full screen: no title bar, the whole monitor including the taskbar's strip. The window is kept on top
-    // (with the snapped pop-outs above it), else the taskbar comes back over it whenever another window,
-    // such as the sim, is clicked.
-    void SetFullScreen(bool on)
-    {
-        if (on == fullScreen) return;
-        fullScreen = on;
-        if (on)
-        {
-            normalBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            Rectangle screen = Screen.FromControl(this).Bounds;
-            FormBorderStyle = FormBorderStyle.None;
-            WindowState = FormWindowState.Normal;
-            Bounds = screen;
-            TopMost = true;
-        }
-        else
-        {
-            TopMost = false;
-            FormBorderStyle = FormBorderStyle.Sizable;
-            Bounds = normalBounds;
-        }
-        fullItem.Checked = on;
-        Relayout();
-        popups.Follow();
-        popups.Raise();
-    }
-
-    public void ExitFullScreen() { SetFullScreen(false); }
-
-    // maximize (button, title bar double-click, Win+Up) goes to full screen
-    protected override void WndProc(ref Message m)
-    {
-        const int WM_SYSCOMMAND = 0x0112, SC_MAXIMIZE = 0xF030, WM_WINDOWPOSCHANGING = 0x0046;
-        const int WM_MOUSEMOVE = 0x0200, MK_LBUTTON = 1;
-        // keys (WM_KEYDOWN .. WM_SYSDEADCHAR), the mouse (WM_MOUSEMOVE .. WM_MOUSEHWHEEL, WM_MOUSELEAVE): repaint
-        if ((m.Msg >= 0x0100 && m.Msg <= 0x0109) || (m.Msg >= 0x0200 && m.Msg <= 0x020E) || m.Msg == 0x02A3) touched = true;
-        if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_MAXIMIZE)
-        {
-            SetFullScreen(true);
-            return;
-        }
-        if (m.Msg == WM_WINDOWPOSCHANGING && !fullScreen && popups != null) StayUnderPopups(m.LParam);
-        if (m.Msg == WM_MOUSEMOVE)
-        {
-            long lp = m.LParam.ToInt64();
-            MouseMoved(new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF)), (m.WParam.ToInt64() & MK_LBUTTON) != 0);
-        }
-        base.WndProc(ref m);
-    }
-
-    // In a normal window the snapped pop-outs are above the panel only by z-order, and a click on the panel
-    // (activation) would put it over them. So whenever the panel is about to go above the lowest shown
-    // pop-out, it goes directly under that one instead; when it comes to the top, the pop-outs are first
-    // brought there, so the panel still comes up over other programs' windows.
-    void StayUnderPopups(IntPtr lParam)
-    {
-        Native.WINDOWPOS wp = (Native.WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(Native.WINDOWPOS));
-        if ((wp.flags & Native.SWP_NOZORDER) != 0) return;
-        IntPtr after = wp.hwndInsertAfter;
-        long a = after.ToInt64();
-        if (a == 1 || a == -1 || a == -2) return;          // HWND_BOTTOM, HWND_TOPMOST, HWND_NOTOPMOST: left as asked
-        bool toTop = a == 0;
-        IntPtr low = popups.LowestShown(toTop);
-        Sim.AppTrace("z-order asked: after " + a.ToString("X") + " flags " + wp.flags.ToString("X") + ", lowest pop-out " + low.ToInt64().ToString("X"));
-        if (low == IntPtr.Zero || low == after) return;
-        if (!toTop && !Popups.AtOrAbove(after, low)) return;   // going under the pop-outs anyway
-        Sim.AppTrace("z-order: under the lowest pop-out instead");
-        wp.hwndInsertAfter = low;
-        Marshal.StructureToPtr(wp, lParam, false);
-    }
-
-    // the taskbar came up over the full-screen window: back on top of it
-    public void AboveTaskbar()
-    {
-        Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
-        popups.Raise();
-    }
-
     void LoadSettings()
     {
         Rectangle b = new Rectangle(100, 100, 1280, 720);
@@ -1449,10 +1511,7 @@ class PanelForm : Form
             }
         }
         catch (Exception) { }
-        // keep the window on a connected screen
-        bool onScreen = false;
-        foreach (Screen s in Screen.AllScreens) if (s.WorkingArea.IntersectsWith(b)) onScreen = true;
-        if (!onScreen || b.Width < 200 || b.Height < 150) b = new Rectangle(100, 100, 1280, 720);
+        if (!OnScreen(b)) b = new Rectangle(100, 100, 1280, 720);
         Bounds = b;
         normalBounds = b;
         if (full || max) Load += delegate { SetFullScreen(true); };
@@ -1471,9 +1530,6 @@ class PanelForm : Form
             "pair", pair[0] + "," + pair[1]);
     }
 
-    // closed to go back to the aircraft picker (Aircrafts reads it once the window has closed)
-    public bool ToPicker { get; private set; }
-    public void BackToPicker() { ToPicker = true; Close(); }
 }
 
 // A window above everything, the pop-outs too, that the mouse passes through and that never takes the focus:
@@ -1548,12 +1604,12 @@ class TitleStrip : Form
     const int ShowAfter = 300, HideAfter = 500;      // ms resting in the band / away from the strip
     static readonly Color Back = Color.FromArgb(0x1E, 0x23, 0x2A), Hover = Color.FromArgb(0x3A, 0x41, 0x4B),
         CloseHover = Color.FromArgb(0xC4, 0x2B, 0x1C), Ink = Color.FromArgb(0xE8, 0xEC, 0xF0);
-    readonly PanelForm panel;
+    readonly PanelWindow panel;
     readonly Timer timer = new Timer();
     readonly Rectangle[] buttons = new Rectangle[3];  // 0 window mode, 1 close, 2 back to the aircraft picker
     int hot = -1, rest, away;
 
-    public TitleStrip(PanelForm panel)
+    public TitleStrip(PanelWindow panel)
     {
         this.panel = panel;
         Text = panel.Text;
@@ -3065,7 +3121,7 @@ static class Overhead
 
 class Popups
 {
-    readonly PanelForm form;
+    readonly PanelWindow form;
     readonly IntPtr[] slot = new IntPtr[4];
     readonly Dictionary<IntPtr, long> savedStyle = new Dictionary<IntPtr, long>();
     readonly Dictionary<IntPtr, Native.RECT> released = new Dictionary<IntPtr, Native.RECT>();
@@ -3075,17 +3131,26 @@ class Popups
     readonly HashSet<IntPtr> floating = new HashSet<IntPtr>();   // loose ones we keep above the full-screen panel
     readonly Dictionary<IntPtr, Rectangle> lastGood = new Dictionary<IntPtr, Rectangle>(); // loose, last place not on a taken slot
     readonly Dictionary<IntPtr, int> pulledFrom = new Dictionary<IntPtr, int>();         // pulled out of this slot, not yet set down
+    // While the sim is not the active program it puts the frame we take off a pop-out straight back, each time a frame
+    // larger: taking it off again and again only flickers. A pop-out that happened to waits (framed) with its frame on
+    // until the sim is active, which the panel sees to if it is the active one itself; the frame then stays off.
+    sealed class Wait { public int Tries, AskedAt; public bool Asked; public Rectangle On; }
+    readonly Dictionary<IntPtr, int> strippedAt = new Dictionary<IntPtr, int>();         // TickCount when we last took the frame off
+    readonly Dictionary<IntPtr, Wait> framed = new Dictionary<IntPtr, Wait>();
+    const int MaxTries = 3;              // then the frame is left on until the slot moves
     readonly DragOut drag;
     IntPtr carried = IntPtr.Zero;                                // pulled out, following the pointer
     // A panel closed to go back to the aircraft picker hands its slots on (HandOver): the next panel snaps those
     // pop-outs into the same slots again as soon as it is shown (handedOn, taken by it).
+    // Only a panel of the same aircraft takes them: another one's slots are for other displays.
     static IntPtr[] handover;
+    static Type handoverFrom;
     IntPtr[] handedOn;
 
-    public Popups(PanelForm form)
+    public Popups(PanelWindow form)
     {
         this.form = form;
-        handedOn = handover;
+        if (handoverFrom == form.GetType()) handedOn = handover;
         handover = null;
         drag = new DragOut(this, form);
         Timer t = new Timer();
@@ -3106,6 +3171,7 @@ class Popups
         seen.RemoveWhere(delegate (IntPtr h) { return !Native.IsWindow(h); });
         floating.RemoveWhere(delegate (IntPtr h) { return !Native.IsWindow(h); });
         Prune(lastGood); Prune(pulledFrom); Prune(looseSize); Prune(released); Prune(savedStyle);
+        Prune(strippedAt); Prune(framed);
         if (!form.IsShown) return;
         if (handedOn != null)
         {
@@ -3147,7 +3213,7 @@ class Popups
         foreach (IntPtr h in free)
         {
             if (seen.Contains(h)) continue;
-            int i = SlotFor(TitleOf(h));
+            int i = form.SlotFor(TitleOf(h));
             if (i >= 0 && slot[i] == IntPtr.Zero) Snap(h, i);
         }
         foreach (IntPtr h in free) seen.Add(h);
@@ -3258,6 +3324,7 @@ class Popups
         long style;
         if (!savedStyle.TryGetValue(h, out style)) style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64() | Native.FRAME;
         savedStyle.Remove(h);
+        strippedAt.Remove(h); framed.Remove(h);
         Native.SetWindowLongPtr(h, Native.GWL_STYLE, new IntPtr(style));
         Size z;
         if (!looseSize.TryGetValue(h, out z)) z = form.SlotScreenRect(i).Size;
@@ -3283,19 +3350,6 @@ class Popups
     public void Drop(IntPtr h)
     {
         if (h == carried) carried = IntPtr.Zero;
-    }
-
-    // slot named by a title word: PFD 0, ND 1, EWD (E/WD) 2, SD 3; -1 for none
-    static int SlotFor(string title)
-    {
-        foreach (string w in Regex.Split(title.ToUpperInvariant(), "[^A-Z0-9/]+"))
-        {
-            if (w == "PFD") return 0;
-            if (w == "ND") return 1;
-            if (w == "EWD" || w == "E/WD") return 2;
-            if (w == "SD") return 3;
-        }
-        return -1;
     }
 
     static string TitleOf(IntPtr h)
@@ -3391,6 +3445,7 @@ class Popups
         seen.Add(h);
         pulledFrom.Remove(h);
         lastGood.Remove(h);
+        strippedAt.Remove(h); framed.Remove(h);
         savedStyle[h] = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64();
         slot[i] = h;
         Place(h, i, true);
@@ -3429,9 +3484,26 @@ class Popups
             Native.SetWindowPos(h, Z(), n.X, n.Y, n.Width - 1, n.Height, Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
             return;
         }
+        if (framed.ContainsKey(h) && !MayStrip(h, i, held)) return;
         long style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64();
         long bare = style & ~Native.FRAME;
         bool restyle = bare != style;
+        if (restyle)
+        {
+            int at;
+            if (!first && strippedAt.TryGetValue(h, out at) && unchecked(Environment.TickCount - at) < 2000)
+            {
+                Wait w;
+                if (!framed.TryGetValue(h, out w)) framed[h] = w = new Wait();
+                w.Tries++;
+                w.Asked = false;
+                strippedAt.Remove(h);
+                Sim.AppTrace("the sim put the frame back on the pop-out of slot " + i + " (" + w.Tries + ")");
+                MayStrip(h, i, held);
+                return;
+            }
+            strippedAt[h] = Environment.TickCount;
+        }
         if (restyle) Native.SetWindowLongPtr(h, Native.GWL_STYLE, new IntPtr(bare));
         Rectangle t = form.SlotScreenRect(i);
         Native.RECT r;
@@ -3447,6 +3519,47 @@ class Popups
             Native.SetWindowPos(h, Z(), t.X, t.Y, w, t.Height,
                 Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED | (first ? 0 : Native.SWP_NOZORDER));
         }
+    }
+
+    // A pop-out the sim gave its frame back: may it be taken off now? Until then its inside is put on the slot, once
+    // for each place of the slot (the frame lies over the panel's edge round it).
+    bool MayStrip(IntPtr h, int i, bool held)
+    {
+        Wait w = framed[h];
+        Rectangle t = form.SlotScreenRect(i);
+        if (w.On != t)
+        {
+            if (!w.On.IsEmpty) { w.Tries = 1; w.Asked = false; }
+            w.On = t;
+            Native.RECT r, c;
+            Native.POINT o = new Native.POINT();
+            if (Native.GetWindowRect(h, out r) && Native.GetClientRect(h, out c) && Native.ClientToScreen(h, ref o))
+                Native.SetWindowPos(h, IntPtr.Zero, t.X - (o.X - r.Left), t.Y - (o.Y - r.Top),
+                    t.Width + (r.Right - r.Left) - c.Right, t.Height + (r.Bottom - r.Top) - c.Bottom, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER);
+        }
+        if (held) return false;
+        long style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64();
+        if ((style & Native.FRAME) == 0)
+        {
+            // off, and off for long enough: an ordinary snapped pop-out again
+            int at;
+            if (!strippedAt.TryGetValue(h, out at) || unchecked(Environment.TickCount - at) >= 2000) framed.Remove(h);
+            return true;
+        }
+        if (strippedAt.ContainsKey(h)) return true;        // put back once more: Place counts it
+        if (w.Tries > MaxTries) return false;
+        uint sim, front, me = (uint)Process.GetCurrentProcess().Id;
+        Native.GetWindowThreadProcessId(h, out sim);
+        Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out front);
+        if (front == sim) return true;
+        // the panel is the active one: over to the pop-out (no other program is ever put behind)
+        if (front == me && (!w.Asked || unchecked(Environment.TickCount - w.AskedAt) > 3000))
+        {
+            w.Asked = true;
+            w.AskedAt = Environment.TickCount;
+            Native.SetForegroundWindow(h);
+        }
+        return false;
     }
 
     // the panel moved or was resized
@@ -3507,7 +3620,7 @@ class Popups
     }
 
     // the panel is closing to go back to the aircraft picker: the next panel snaps these into the same slots
-    public void HandOver() { handover = (IntPtr[])slot.Clone(); }
+    public void HandOver() { handover = (IntPtr[])slot.Clone(); handoverFrom = form.GetType(); }
 
     // frames back on, where they are; they are snapped again only after being moved
     public void ReleaseAll()
@@ -3521,6 +3634,7 @@ class Popups
             long style;
             if (!savedStyle.TryGetValue(h, out style)) style = Native.GetWindowLongPtr(h, Native.GWL_STYLE).ToInt64() | Native.FRAME;
             savedStyle.Remove(h);
+            strippedAt.Remove(h); framed.Remove(h);
             Native.SetWindowLongPtr(h, Native.GWL_STYLE, new IntPtr(style));
             Unpin(h);
             Native.SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
@@ -3682,6 +3796,10 @@ static class Native
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT r);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
@@ -3798,8 +3916,15 @@ struct NumData
     public double[] v;
 }
 
-enum Def { Num }
-enum Req { Num, InputEvents }
+[StructLayout(LayoutKind.Sequential)]
+struct G1000Data
+{
+    [MarshalAs(UnmanagedType.ByValArray, SizeConst = Sim.G1000Count)]
+    public double[] v;
+}
+
+enum Def { Num, G1000 }
+enum Req { Num, InputEvents, G1000, CabinHeat, CabinAir }
 
 static class Sim
 {
@@ -3815,9 +3940,11 @@ static class Sim
                           "[SimConnect.1]\r\nProtocol=IPv6\r\nAddress=::1\r\nPort=501\r\nMaxReceiveSize=41088\r\nDisableNagle=1\r\n";
 
     static DateTime appLastTry = DateTime.MinValue;
-    internal static void AppInit()
+    internal static void AppInit(bool forG1000)
     {
-        if (Vars.List.GetLength(0) != Vars.Count) throw new InvalidOperationException("Vars.Count mismatch");
+        g1000 = forG1000;
+        haveG1000 = false;
+        if (Vars.List.GetLength(0) != Vars.Count || G1000Vars.GetLength(0) != G1000Count) throw new InvalidOperationException("Vars.Count mismatch");
         for (int i = 0; i < Vars.Count; i++) idx[Vars.List[i, 0]] = i;
         // SimConnect.cfg is read from here: beside the libraries the exe carries, else beside the exe
         Environment.CurrentDirectory = Libs.Dir ?? AppDomain.CurrentDomain.BaseDirectory;
@@ -3836,9 +3963,18 @@ static class Sim
             catch (Exception) { CloseSim(); }
         }
         SendCommands();
+        if (g1000) G1000Pump();
         return sc != null && haveData;
     }
-    internal static Dictionary<string, object> AppCompute() { return Compute(); }
+    internal static Dictionary<string, object> AppCompute()
+    {
+        if (!g1000) return Compute();
+        Dictionary<string, object> o = new Dictionary<string, object>();
+        o["G1000"] = haveG1000;
+        for (int i = 0; i < G1000Count; i++) o[G1000Vars[i, 0]] = apNow[i];
+        o["CABHT"] = cabinHeat; o["CABAIR"] = cabinAir;
+        return o;
+    }
     // the feed is ending (its panel closed): what is queued is sent, an ECP key still down is let go at once, and
     // the connection is closed; nothing is left to be sent when it opens again
     internal static void AppEnd()
@@ -3868,6 +4004,7 @@ static class Sim
     //   ECP:key        a key of the ECAM control panel, 1 pressed or 0 let go (see AppEcp)
     //   RMP:what       RMP 1: MODE (the VHF to select), NAV, NAVMODE (6 .. 10), SWAP, ACT / STBY (a frequency in Hz),
     //                  CRS (a course), LOAD (see AppRmp)
+    //   APT:key:name   the Skyhawk's: input event name set to the opposite of what the autopilot mode key is now
     // A held event (the rudder trim knob turned and held) repeats every 25 ms until AppHold(null).
     // With MSFS_PAP_DRYRUN set to a file, commands are written there instead of being sent, and the sim's pop-outs
     // are left alone (Popups).
@@ -3971,6 +4108,12 @@ static class Sim
     {
         if (name.StartsWith("ECP:")) { Ecp(name.Substring(4), data > 0.5); return; }
         if (name.StartsWith("RMP:")) { Rmp(name.Substring(4), data); return; }
+        if (name.StartsWith("APT:"))
+        {
+            int at = name.IndexOf(':', 4);
+            Command("B:" + name.Substring(at + 1), G1000On(name.Substring(4, at - 4)) ? 0 : 1);
+            return;
+        }
         if (dryRun != null)
         {
             try { File.AppendAllText(dryRun, DateTime.Now.ToString("HH:mm:ss.fff ") + name + " " + data.ToString(CultureInfo.InvariantCulture) + "\r\n"); }
@@ -4299,6 +4442,7 @@ static class Sim
     {
         simOpen = true;
         AppTrace("connected to MSFS");
+        if (g1000) { OpenG1000(s); return; }
         for (int i = 0; i < Vars.Count; i++)
             s.AddToDataDefinition(Def.Num, Vars.List[i, 1], Vars.List[i, 2], SIMCONNECT_DATATYPE.FLOAT64, 0, SimConnect.SIMCONNECT_UNUSED);
         s.RegisterDataDefineStruct<NumData>(Def.Num);
@@ -4309,12 +4453,99 @@ static class Sim
     static void OnData(SimConnect s, SIMCONNECT_RECV_SIMOBJECT_DATA d)
     {
         if (d.dwRequestID == (uint)Req.Num) { num = ((NumData)d.dwData[0]).v; haveData = true; }
+        else if (d.dwRequestID == (uint)Req.G1000) { apNow = ((G1000Data)d.dwData[0]).v; haveData = true; }
     }
 
     static void CloseSim()
     {
         try { if (sc != null) sc.Dispose(); } catch { }
-        sc = null; haveData = false;
+        sc = null; haveData = false; haveG1000 = false;
+    }
+
+    // ------------------------------------------------------------ the Skyhawk's G1000
+    // Its controls are the aircraft's own input events (AS1000_PFD_1_* and AS1000_MFD_1_*, SkyhawkForm), listed like
+    // the A320's and set as "B:name". Until the list has them (no aircraft loaded yet, or another one) the panel
+    // waits (haveG1000) and the list is asked for again; an aircraft loaded later has events of its own, so the list
+    // starts afresh then. An autopilot key's event is set to the state the key would bring, so the modes are read:
+    // each as the cockpit's key reads it. The rest is what the switches, levers and standby instruments under the
+    // units show (Lower), read the same way; the cabin heat and air levers are only known by their input events,
+    // which are asked for twice a second.
+    internal const int G1000Count = 53;
+    static readonly string[,] G1000Vars = {
+        {"AP", "AUTOPILOT MASTER", "bool"}, {"FD", "AUTOPILOT FLIGHT DIRECTOR ACTIVE", "bool"}, {"HDG", "AUTOPILOT HEADING LOCK", "bool"},
+        {"ALT", "AUTOPILOT ALTITUDE LOCK", "bool"}, {"NAV", "AUTOPILOT NAV1 LOCK", "bool"}, {"VNV", "L:XMLVAR_VNAVButtonValue", "bool"},
+        {"APR", "AUTOPILOT APPROACH HOLD", "bool"}, {"BC", "AUTOPILOT BACKCOURSE HOLD", "bool"}, {"VS", "AUTOPILOT VERTICAL HOLD", "bool"},
+        {"FLC", "AUTOPILOT FLIGHT LEVEL CHANGE", "bool"},
+        {"BCN", "LIGHT BEACON", "bool"}, {"LAND", "LIGHT LANDING", "bool"}, {"TAXI", "LIGHT TAXI", "bool"},
+        {"NAVL", "LIGHT NAV", "bool"}, {"STRB", "LIGHT STROBE", "bool"},
+        {"PUMP", "GENERAL ENG FUEL PUMP SWITCH EX1:1", "enum"}, {"PITOT", "PITOT HEAT SWITCH:1", "bool"},
+        {"MAGL", "RECIP ENG LEFT MAGNETO:1", "bool"}, {"MAGR", "RECIP ENG RIGHT MAGNETO:1", "bool"}, {"STARTER", "GENERAL ENG STARTER:1", "bool"},
+        {"THR", "GENERAL ENG THROTTLE LEVER POSITION:1", "percent"}, {"MIX", "GENERAL ENG MIXTURE LEVER POSITION:1", "percent"},
+        {"FLAPS", "FLAPS HANDLE PERCENT", "percent"}, {"FLAPDEG", "TRAILING EDGE FLAPS LEFT ANGLE", "degrees"},
+        {"TRIM", "ELEVATOR TRIM PCT", "percent"}, {"PARK", "BRAKE PARKING POSITION", "bool"},
+        {"TANK", "FUEL TANK SELECTOR:1", "enum"}, {"VALVE", "GENERAL ENG FUEL VALVE:1", "bool"}, {"ASTAT", "ALTERNATE STATIC SOURCE OPEN", "bool"},
+        {"IAS", "AIRSPEED INDICATED", "knots"}, {"TASCAL", "AIRSPEED TRUE CALIBRATE", "degrees"},
+        {"PITCH", "ATTITUDE INDICATOR PITCH DEGREES", "degrees"}, {"BANK", "ATTITUDE INDICATOR BANK DEGREES", "degrees"},
+        {"BARS", "ATTITUDE BARS POSITION", "percent"}, {"SUCT", "SUCTION PRESSURE", "inhg"},
+        {"ALTIM", "INDICATED ALTITUDE:2", "feet"}, {"BAROHG", "KOHLSMAN SETTING HG:2", "inhg"}, {"BAROMB", "KOHLSMAN SETTING MB:2", "millibars"},
+        {"COM1T", "COM TRANSMIT:1", "bool"}, {"COM1R", "COM RECEIVE:1", "bool"}, {"COM2T", "COM TRANSMIT:2", "bool"}, {"COM2R", "COM RECEIVE:2", "bool"},
+        {"SPKR", "SPEAKER ACTIVE", "bool"}, {"MKR", "MARKER BEACON TEST MUTE", "bool"}, {"HISENS", "MARKER BEACON SENSITIVITY HIGH", "bool"},
+        {"DMES", "DME SOUND", "bool"}, {"NAV1S", "NAV SOUND:1", "bool"}, {"NAV2S", "NAV SOUND:2", "bool"}, {"ADFS", "ADF SOUND", "bool"},
+        {"ICSMODE", "INTERCOM MODE", "enum"}, {"ICSON", "INTERCOM SYSTEM ACTIVE", "bool"}, {"AUDVOL", "AUDIO PANEL VOLUME", "percent"},
+        {"BACKUP", "L:AS1000_MID_Display_Backup_Active", "bool"},
+    };
+    const string G1000Probe = "AS1000_PFD_1_Softkey_1";   // an aircraft with it has the G1000
+    enum SysEvent { AircraftLoaded = 1 }
+    static bool g1000, haveG1000;
+    static double[] apNow = new double[G1000Count];
+    static double cabinHeat, cabinAir;
+    static DateTime cabinAsked;
+
+    static bool G1000On(string key)
+    {
+        for (int i = 0; i < G1000Count; i++) if (G1000Vars[i, 0] == key) return apNow[i] > 0.5;
+        return false;
+    }
+
+    static void OpenG1000(SimConnect s)
+    {
+        for (int i = 0; i < G1000Count; i++)
+            s.AddToDataDefinition(Def.G1000, G1000Vars[i, 1], G1000Vars[i, 2], SIMCONNECT_DATATYPE.FLOAT64, 0, SimConnect.SIMCONNECT_UNUSED);
+        s.RegisterDataDefineStruct<G1000Data>(Def.G1000);
+        s.OnRecvGetInputEvent += delegate (SimConnect x, SIMCONNECT_RECV_GET_INPUT_EVENT d)
+        {
+            if (d.Value == null || d.Value.Length == 0 || !(d.Value[0] is double)) return;
+            if (d.dwRequestID == (uint)Req.CabinHeat) cabinHeat = (double)d.Value[0];
+            else if (d.dwRequestID == (uint)Req.CabinAir) cabinAir = (double)d.Value[0];
+        };
+        s.OnRecvEventFilename += delegate (SimConnect x, SIMCONNECT_RECV_EVENT_FILENAME d)
+        {
+            if (d.uEventID != (uint)SysEvent.AircraftLoaded) return;
+            AppTrace("aircraft loaded");
+            inputHash.Clear();
+            inputAsked = DateTime.Now;   // asked for in a moment, by G1000Pump
+        };
+        s.SubscribeToSystemEvent(SysEvent.AircraftLoaded, "AircraftLoaded");
+        inputHash.Clear();
+        inputWaiting.Clear();
+        inputAsked = DateTime.Now;
+        s.EnumerateInputEvents(Req.InputEvents);
+        s.RequestDataOnSimObject(Req.G1000, Def.G1000, SimConnect.SIMCONNECT_OBJECT_ID_USER, SIMCONNECT_PERIOD.SIM_FRAME, SIMCONNECT_DATA_REQUEST_FLAG.CHANGED, 0, 0, 0);
+    }
+
+    static void G1000Pump()
+    {
+        haveG1000 = sc != null && simOpen && inputHash.ContainsKey(G1000Probe);
+        if (haveG1000 && (DateTime.Now - cabinAsked).TotalMilliseconds >= 500)
+        {
+            cabinAsked = DateTime.Now;
+            ulong hash;
+            if (inputHash.TryGetValue("PASSENGER_Cabin_Heat_1", out hash)) sc.GetInputEvent(Req.CabinHeat, hash);
+            if (inputHash.TryGetValue("PASSENGER_Cabin_Air_1", out hash)) sc.GetInputEvent(Req.CabinAir, hash);
+        }
+        if (haveG1000 || sc == null || !simOpen || (DateTime.Now - inputAsked).TotalSeconds < 3) return;
+        inputAsked = DateTime.Now;
+        sc.EnumerateInputEvents(Req.InputEvents);
     }
 
     // ------------------------------------------------------------ derived values
@@ -5331,5 +5562,1466 @@ static partial class A320Art
         using (SolidBrush s = Br(Color.FromArgb(255, 52, 46, 40)))
             foreach (float dx in new float[] { -11, 0, 11 }) g.FillEllipse(s, cx + dx - 3.5f, hy - 3.5f, 7, 7);
         Save(g, b, Overhead.LeverImage(Overhead.Kind.Land, pos));
+    }
+}
+
+// ======================================================================================== skyhawk
+// The panel of the Cessna 172 Skyhawk with the G1000: its two units, PFD and MFD, side by side, or one above the
+// other in a tall window. Each is a slot for its pop-out (4:3, as the G1000's screen) in the unit's bezel, whose keys
+// and knobs are worked with the mouse. A control sends the aircraft's own input event for it (Sim, "B:" and "APT:"),
+// so it does what the cockpit's control does.
+//   key     a click; CLR and the COM transfer key can also be held (2 s: default map, 121.5), as in the cockpit
+//   knob    the mouse wheel over a ring turns that ring one step a notch; so does dragging it left or right, or a
+//           click on the left / right half of an outer ring. A click on the inner knob pushes it.
+//   RANGE   the wheel zooms, a click on the knob pushes it (PAN), the arrows round it pan (again while held)
+// Under the units is the audio panel, a row of keys, and under that are the cockpit's switches, levers and standby instruments (Lower): switches are clicked, levers
+// and the trim wheel dragged up and down or turned with the wheel, START is held; the magneto key and the
+// fuel selector can also be dragged left and right. The button in the
+// knobs of the mixture and the cabin levers is only seen to go in while they are moved, as in the cockpit.
+
+// a control of a G1000 unit, at x, y in the unit (its centre), and what it sends. {U} in an event's name stands for
+// the unit, PFD_1 or MFD_1.
+sealed class GCtl
+{
+    public enum Kind { Key, Toggle, Held, Knob, Stick }
+    public Kind Is;
+    public float X, Y, W, H;             // a key's size; a knob's outer (W) and inner (H) radius, H 0 for a single one
+    public string Label = "";
+    public string Event;                 // a key's event; a knob's outer (or only) ring's
+    public string Inner, Push;           // a knob's inner ring's, and its push's
+    public string State;                 // Toggle: what tells whether it is on (Sim.G1000Vars)
+
+    public RectangleF Box
+    {
+        get
+        {
+            float w = Is == Kind.Knob ? W * 2 : Is == Kind.Stick ? G1000.STICK * 2 : W, h = Is == Kind.Knob ? W * 2 : Is == Kind.Stick ? G1000.STICK * 2 : H;
+            return new RectangleF(X - w / 2, Y - h / 2, w, h);
+        }
+    }
+
+    // the part under a point of the unit: 0 none, 1 the key or a knob's outer ring, 2 the inner knob (or the only
+    // one, or the stick), 3 .. 6 the stick's arrows left, right, up, down
+    public int PartAt(PointF p)
+    {
+        float dx = p.X - X, dy = p.Y - Y, d = (float)Math.Sqrt(dx * dx + dy * dy);
+        if (Is == Kind.Knob) return d > W ? 0 : H > 0 && d > H ? 1 : 2;
+        if (Is == Kind.Stick)
+        {
+            if (d <= W) return 2;
+            if (d > G1000.STICK) return 0;
+            return Math.Abs(dx) > Math.Abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 5 : 6);
+        }
+        return Box.Contains(p) ? 1 : 0;
+    }
+}
+
+// A G1000 unit: its measures, its controls, and drawing it (in the unit's own coordinates).
+static class G1000
+{
+    public const float W = 960, H = 646, SX = 96, SY = 6, SW = 768, SH = 576;   // the unit; the screen in it
+    public const float STICK = 44;       // radius of the RANGE stick with its arrows
+    public static readonly string[] Units = { "PFD_1", "MFD_1" };
+    public static readonly GCtl[] Controls = Make();
+
+    static GCtl Key(float x, float y, float w, float h, string label, string ev) { return new GCtl { Is = GCtl.Kind.Key, X = x, Y = y, W = w, H = h, Label = label, Event = "AS1000_{U}_" + ev }; }
+    static GCtl Ap(int col, int row, string label, string ev, string state)
+    {
+        GCtl c = Key(col == 0 ? 25 : 69, 316 + row * 36, 42, 29, label, ev);
+        if (state != null) { c.Is = GCtl.Kind.Toggle; c.State = state; }
+        return c;
+    }
+    static GCtl Knob(float x, float y, float r, float r2, string outer, string inner, string push)
+    {
+        return new GCtl { Is = GCtl.Kind.Knob, X = x, Y = y, W = r, H = r2, Event = "AS1000_{U}_" + outer,
+            Inner = inner == null ? null : "AS1000_{U}_" + inner, Push = push == null ? null : "AS1000_{U}_" + push };
+    }
+
+    static GCtl[] Make()
+    {
+        const float R = SX + SW;         // the right-hand column's left edge
+        List<GCtl> l = new List<GCtl>();
+        // left: NAV, heading, autopilot, altitude
+        l.Add(Knob(63, 26, 21, 0, "NAV_Volume", null, null));
+        l.Add(Key(63, 72, 50, 27, "swap", "NAV_Swap"));
+        l.Add(Knob(47, 150, 38, 23, "NAV_Mhz", "NAV_Khz", "NAV_Khz_Button"));
+        l.Add(Knob(47, 250, 29, 0, "Heading", null, "Heading_Sync"));
+        l.Add(Ap(0, 0, "AP", "AP_{N}", "AP")); l.Add(Ap(1, 0, "FD", "FD_0_Mode", "FD"));
+        l.Add(Ap(0, 1, "HDG", "Heading_Mode", "HDG")); l.Add(Ap(1, 1, "ALT", "Altitude_Button", "ALT"));
+        l.Add(Ap(0, 2, "NAV", "NAV_Mode", "NAV")); l.Add(Ap(1, 2, "VNV", "VNAV_Mode", "VNV"));
+        l.Add(Ap(0, 3, "APR", "Approach_Button", "APR")); l.Add(Ap(1, 3, "BC", "Backcourse_Button", "BC"));
+        l.Add(Ap(0, 4, "VS", "VS_Mode", "VS")); l.Add(Ap(1, 4, "NOSE\nUP", "VS_UP", null));
+        l.Add(Ap(0, 5, "FLC", "FLC_Button", "FLC")); l.Add(Ap(1, 5, "NOSE\nDN", "VS_DN", null));
+        l.Add(Knob(47, 591, 38, 23, "Altitude_1000", "Altitude_100", null));
+        // right: COM, course and altimeter setting, range, page keys, FMS
+        l.Add(Knob(R + 33, 26, 21, 0, "COM_Volume", null, null));
+        GCtl swap = Key(R + 33, 72, 50, 27, "swap", "COM_Swap"); swap.Is = GCtl.Kind.Held; l.Add(swap);
+        l.Add(Knob(R + 49, 150, 38, 23, "COM_Mhz", "COM_Khz", "COM_Khz_Button"));
+        l.Add(Knob(R + 49, 258, 36, 22, "Baro", "Course", "Course_Button"));
+        l.Add(new GCtl { Is = GCtl.Kind.Stick, X = R + 49, Y = 364, W = 21, Event = "AS1000_{U}_Range_Zoom", Push = "AS1000_{U}_Range_Cursor" });
+        l.Add(Key(R + 27, 441, 42, 29, "direct", "DirectTo")); l.Add(Key(R + 71, 441, 42, 29, "MENU", "Menu"));
+        l.Add(Key(R + 27, 475, 42, 29, "FPL", "FlightPlan")); l.Add(Key(R + 71, 475, 42, 29, "PROC", "Procedure"));
+        GCtl clr = Key(R + 27, 509, 42, 29, "CLR", "Clear"); clr.Is = GCtl.Kind.Held; l.Add(clr);
+        l.Add(Key(R + 71, 509, 42, 29, "ENT", "Enter"));
+        l.Add(Knob(R + 49, 591, 38, 23, "FMS_Outer", "FMS_Inner", "FMS_Inner_Button"));
+        for (int i = 1; i <= 12; i++) l.Add(Key(SX + 64 * i - 32, 615, 50, 29, "soft", "Softkey_" + i));
+        return l.ToArray();
+    }
+
+    // an event's name for unit u (the autopilot key's ends in 1 on the PFD, in 2 on the MFD)
+    public static string Name(string ev, int u) { return ev.Replace("{U}", Units[u]).Replace("{N}", (u + 1).ToString(CultureInfo.InvariantCulture)); }
+
+    // -------------------------------------------------------------- drawing
+    public static readonly Color Ink = Color.FromArgb(226, 229, 232), Dim = Color.FromArgb(150, 155, 160), Lit = Color.FromArgb(0x20, 0xCE, 0xFF),
+        Hint = Color.FromArgb(0x4A, 0x52, 0x5C);
+    static readonly Dictionary<string, Font> fonts = new Dictionary<string, Font>();
+
+    public static void Quality(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+    }
+
+    public static void Text(Graphics g, string s, float x, float y, float size, Color c) { Text(g, s, x, y, size, c, "Bahnschrift", FontStyle.Bold); }
+    public static void Text(Graphics g, string s, float x, float y, float size, Color c, string family, FontStyle style)
+    {
+        string key = family + size.ToString(CultureInfo.InvariantCulture) + style;
+        Font f;
+        if (!fonts.TryGetValue(key, out f)) fonts[key] = f = new Font(family, size, style, GraphicsUnit.Pixel);
+        using (SolidBrush b = new SolidBrush(c))
+        using (StringFormat sf = new StringFormat(StringFormatFlags.NoWrap | StringFormatFlags.NoClip))
+        {
+            sf.Alignment = sf.LineAlignment = StringAlignment.Center;
+            g.DrawString(s, f, b, x, y, sf);
+        }
+    }
+
+    static GraphicsPath Round(RectangleF r, float rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        float d = rad * 2;
+        p.AddArc(r.Left, r.Top, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    public static void Fill(Graphics g, RectangleF r, float rad, Color top, Color bottom, Color edge)
+    {
+        using (GraphicsPath p = Round(r, rad))
+        using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), top, bottom, 90f))
+        using (Pen e = new Pen(edge, 1.2f)) { g.FillPath(b, p); g.DrawPath(e, p); }
+    }
+
+    // the unit without its controls: bezel, legends, and the empty screen with a hint (the pop-out covers it)
+    public static void DrawUnit(Graphics g, int u)
+    {
+        Fill(g, new RectangleF(2, 2, W - 4, H - 4), 12, Color.FromArgb(44, 46, 49), Color.FromArgb(30, 32, 34), Color.FromArgb(70, 73, 77));
+        Fill(g, new RectangleF(SX - 3, SY - 3, SW + 6, SH + 6), 3, Color.FromArgb(14, 15, 16), Color.FromArgb(22, 23, 25), Color.FromArgb(8, 8, 9));
+        using (SolidBrush b = new SolidBrush(Color.Black)) g.FillRectangle(b, SX, SY, SW, SH);
+        string name = u == 0 ? "PFD" : "MFD";
+        Text(g, name, SX + SW / 2, SY + SH / 2 - 24, 64, Hint);
+        Text(g, "팝업창을 여기로 끌어다 놓으세요", SX + SW / 2, SY + SH / 2 + 34, 20, Hint, "Malgun Gothic", FontStyle.Regular);
+
+        const float R = SX + SW;
+        Text(g, "VOL", 22, 26, 12, Ink);
+        Text(g, "NAV", 47, 101, 15, Ink);
+        Text(g, "PUSH 1-2", 47, 197, 10, Dim);
+        Text(g, "HDG", 47, 212, 15, Ink);
+        Text(g, "PUSH HDG SYNC", 47, 288, 10, Dim);
+        Text(g, "ALT", 47, 542, 15, Ink);
+        Text(g, "VOL", R + 74, 26, 12, Ink);
+        Text(g, "EMERG", R + 77, 68, 9, Dim); Text(g, "HOLD", R + 77, 79, 9, Dim);
+        Text(g, "COM", R + 49, 101, 15, Ink);
+        Text(g, "PUSH 1-2", R + 49, 197, 10, Dim);
+        Text(g, "CRS / BARO", R + 49, 213, 14, Ink);
+        Text(g, "PUSH CRS CTR", R + 49, 303, 10, Dim);
+        Text(g, "RANGE", R + 49, 316, 13, Ink);
+        Text(g, "-", R + 11, 333, 16, Ink); Text(g, "+", R + 87, 333, 16, Ink);
+        Text(g, "PUSH PAN", R + 49, 417, 10, Dim);
+        Text(g, "HOLD CLR: MAP", R + 49, 530, 9, Dim);
+        Text(g, "FMS", R + 49, 543, 14, Ink);
+        Text(g, "PUSH CRSR", R + 49, 637, 10, Dim);
+    }
+
+    // a control: hot, the part under the pointer (0 none); down, it is pressed; a1 / a2, how far its outer (or only)
+    // and inner ring have been turned, degrees
+    public static void Draw(Graphics g, GCtl c, int hot, bool down, float a1, float a2)
+    {
+        if (c.Is == GCtl.Kind.Knob)
+        {
+            if (c.H > 0) Ring(g, c.X, c.Y, c.W, a1, hot == 1, false);
+            Ring(g, c.X, c.Y, c.H > 0 ? c.H : c.W, c.H > 0 ? a2 : a1, hot == 2, down && hot == 2);
+        }
+        else if (c.Is == GCtl.Kind.Stick)
+        {
+            Arrow(g, c.X - 34, c.Y, 180, hot == 3); Arrow(g, c.X + 34, c.Y, 0, hot == 4);
+            Arrow(g, c.X, c.Y - 34, 270, hot == 5); Arrow(g, c.X, c.Y + 34, 90, hot == 6);
+            Ring(g, c.X, c.Y, c.W, a1, hot == 2, down && hot == 2);
+        }
+        else DrawKey(g, c, hot > 0, down);
+    }
+
+    static void Arrow(Graphics g, float x, float y, float deg, bool hot)
+    {
+        GraphicsState st = g.Save();
+        g.TranslateTransform(x, y);
+        g.RotateTransform(deg);
+        using (SolidBrush b = new SolidBrush(hot ? Lit : Ink)) g.FillPolygon(b, new[] { new PointF(6, 0), new PointF(-4, -6), new PointF(-4, 6) });
+        g.Restore(st);
+    }
+
+    public static void Ring(Graphics g, float x, float y, float r, float a, bool hot, bool down)
+    {
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillEllipse(b, x - r - 1, y - r + 1.5f, 2 * r + 2, 2 * r + 2);
+        RectangleF q = new RectangleF(x - r, y - r, 2 * r, 2 * r);
+        using (LinearGradientBrush b = new LinearGradientBrush(q, Color.FromArgb(down ? 40 : 78, down ? 42 : 80, down ? 44 : 84), Color.FromArgb(18, 19, 20), 60f)) g.FillEllipse(b, q);
+        GraphicsState st = g.Save();
+        g.TranslateTransform(x, y);
+        g.RotateTransform(a);
+        using (Pen p = new Pen(Color.FromArgb(120, 6, 6, 7), 1.4f))
+            for (int i = 0; i < 24; i++) { g.DrawLine(p, 0, -r + 0.8f, 0, -r + 4.5f); g.RotateTransform(15); }
+        using (Pen p = new Pen(hot ? Lit : Ink, 2f)) g.DrawLine(p, 0, -r + 2, 0, -r + 8);
+        g.Restore(st);
+        using (Pen p = new Pen(hot ? Lit : Color.FromArgb(120, 124, 128), hot ? 1.8f : 1.1f)) g.DrawEllipse(p, q);
+    }
+
+    static void DrawKey(Graphics g, GCtl c, bool hot, bool down)
+    {
+        RectangleF r = c.Box;
+        Fill(g, r, 5, down ? Color.FromArgb(20, 21, 22) : Color.FromArgb(62, 64, 68), down ? Color.FromArgb(34, 36, 38) : Color.FromArgb(30, 32, 34), hot ? Lit : Color.FromArgb(10, 10, 11));
+        float y = c.Y + (down ? 1 : 0);
+        using (Pen p = new Pen(Ink, 2f))
+        using (SolidBrush b = new SolidBrush(Ink))
+            switch (c.Label)
+            {
+                case "soft": g.FillPolygon(b, new[] { new PointF(c.X, y - 5), new PointF(c.X - 7, y + 5), new PointF(c.X + 7, y + 5) }); break;
+                case "swap":
+                    g.DrawLine(p, c.X - 11, y, c.X + 11, y);
+                    g.FillPolygon(b, new[] { new PointF(c.X - 15, y), new PointF(c.X - 8, y - 5), new PointF(c.X - 8, y + 5) });
+                    g.FillPolygon(b, new[] { new PointF(c.X + 15, y), new PointF(c.X + 8, y - 5), new PointF(c.X + 8, y + 5) });
+                    break;
+                case "direct":
+                    Text(g, "D", c.X - 1, y + 1, 18, Ink);
+                    g.DrawLine(p, c.X - 13, y, c.X + 9, y);
+                    g.FillPolygon(b, new[] { new PointF(c.X + 15, y), new PointF(c.X + 8, y - 5), new PointF(c.X + 8, y + 5) });
+                    break;
+                default:
+                    int n = c.Label.IndexOf('\n');
+                    if (n < 0) Text(g, c.Label, c.X, y + 1, 13, Ink);
+                    else { Text(g, c.Label.Substring(0, n), c.X, y - 5, 10, Ink); Text(g, c.Label.Substring(n + 1), c.X, y + 6, 10, Ink); }
+                    break;
+            }
+    }
+}
+
+// a control of the panel under the G1000's units (Lower) or of the audio panel over it, in one of their parts
+sealed class LCtl
+{
+    public enum Kind { Toggle, Mag, Brake, Baro, Pull, Flaps, Trim, Tank, PushPull, Key, Backup, Dead }
+    public Kind Is;
+    public int Half;
+    public RectangleF Box;               // where it takes the mouse
+    public string Label = "", Key;       // Key: the value that shows it (Sim.G1000Vars)
+    public string Event;                 // its input event (none: only drawn)
+    public bool Select;                  // Key: a push always chooses it (the microphones), it does not go off again
+    public double Max = 1;               // Pull: the event's value at 100 %
+    public bool OutIsOn;                 // Pull: 0 % is pushed in (the cabin levers), else 100 % is (throttle, mixture)
+    public bool Button;                  // Pull: its knob has a button, seen to go in while the lever is moved
+    public Color Face;
+    public double Step;                  // Baro: what a step adds, of a value from Lo to Hi
+    public double Lo, Hi;
+}
+
+// The panel under the units, as the cockpit has it there: light switches, magnetos, parking brake, the
+// standby instruments, fuel selector and shutoff; trim, throttle, mixture, flaps, alternate static air, cabin heat
+// and air. Two parts, each Wide[part] x H, side by side under the units (or one above the other in the tall
+// arrangement, the first made smaller to fit).
+// Parts 2 and 3 are the audio panel, in one row between the units and the rest (two rows in the tall arrangement). As in the sim's
+// cockpit COM3, COM 1/2, TEL and AUX do nothing, and only the volume's inner knob, the pilot's, does something.
+// Each control sets the aircraft's input event for it to the position asked for ("B:" in Sim) and shows what the
+// sim says. CABIN PWR 12V does nothing in the sim's cockpit either: it is only drawn.
+static class Lower
+{
+    public const float H = 384, AudioH = 48;                    // of the panel, and of the audio panel over it
+    public static readonly float[] Wide = { 1140, 780, 960, 960 };
+    const float GX = 519, GDX = 244, GY = 117;                // the instruments: first centre, spacing
+    const float GR = 84, GS = 1.274f;                         // their radius as they are drawn, and how much larger they are shown
+    const float MX = 143, MY = 313;                           // the key
+    const float TX = 846, TY = 334;                           // the fuel selector
+    const float PullTop = 96, PullBottom = 306;               // a pull lever's knob at the ends of its travel
+    const float FlapTop = 92, FlapStep = 70, FlapX = 526;
+    const float TrimTop = 66, TrimBottom = 320;
+    const double TrimMin = -46.43, TrimMax = 100, TakeOff = 10.7;   // the trim's range in percent (13 deg down, 28 up); its mark (3 deg up)
+    static readonly float[] MagAngle = { -84, -42, 0, 42, 84 }, TankAngle = { -90, 0, 90 };
+    static readonly Color Red = Color.FromArgb(196, 40, 44), Green = Color.FromArgb(70, 200, 110), Amber = Color.FromArgb(235, 190, 60);
+    public static readonly LCtl[] Controls = Make();
+
+    static LCtl[] Make()
+    {
+        List<LCtl> l = new List<LCtl>();
+        string[,] lights = { { "BEACON", "BCN", "LIGHTING_BEACON_1" }, { "LAND", "LAND", "LIGHTING_LANDING_1" }, { "TAXI", "TAXI", "LIGHTING_TAXI_1" },
+            { "NAV", "NAVL", "LIGHTING_NAV_0" }, { "STROBE", "STRB", "LIGHTING_STROBE_0" },
+            { "FUEL PUMP", "PUMP", "FUEL_Pump_1" }, { "PITOT HEAT", "PITOT", "DEICE_Pitot_1" }, { "CABIN PWR 12V", null, null } };
+        for (int i = 0; i < 8; i++)
+            l.Add(new LCtl { Is = i == 7 ? LCtl.Kind.Dead : LCtl.Kind.Toggle, Box = i < 5 ? new RectangleF(12 + i * 74, 42, 72, 78) : new RectangleF(12 + (i - 5) * 96, 134, 92, 78),
+                Label = lights[i, 0], Key = lights[i, 1], Event = lights[i, 2], Face = i == 6 ? Color.FromArgb(40, 130, 60) : Color.FromArgb(222, 224, 226) });
+        l.Add(new LCtl { Is = LCtl.Kind.Mag, Box = new RectangleF(32, 258, 222, 116), Key = "MAG", Event = "ENGINE_Magneto_1" });
+        l.Add(new LCtl { Is = LCtl.Kind.Brake, Box = new RectangleF(316, 258, 140, 116), Key = "PARK", Event = "LANDING_GEAR_ParkingBrake" });
+        l.Add(Small(0, "TASCAL", "INSTRUMENT_Airspeed_Calibrator", 0.5, 0, 30));
+        l.Add(Small(1, "BARS", "INSTRUMENT_Attitude_Indicator_Bars", 2, -100, 100));
+        l.Add(Small(2, "BAROMB", "INSTRUMENT_Altimeter_2", 0.338639, 955, 1060));
+        l.Add(new LCtl { Is = LCtl.Kind.Tank, Box = new RectangleF(686, 240, 320, 136), Key = "TANK", Event = "FUEL_Selector_1" });
+        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(1024, 256, 76, 104), Key = "VALVE", Event = "FUEL_Cutoff_1", OutIsOn = false, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Trim, Half = 1, Box = new RectangleF(14, 52, 138, 286), Key = "TRIM", Event = "HANDLING_ElevatorTrim_Wheel" });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(200, 52, 80, 318), Key = "THR", Event = "ENGINE_Throttle_1", Face = Color.FromArgb(46, 47, 50) });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(328, 52, 80, 318), Key = "MIX", Event = "FUEL_Mixture_1", Button = true, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Flaps, Half = 1, Box = new RectangleF(428, 58, 138, 288), Key = "FLAPS", Event = "HANDLING_Flaps" });
+        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(531, 256, 76, 104), Key = "ASTAT", Event = "SAFETY_Alternate_Static_Air", OutIsOn = true, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(586, 52, 84, 318), Key = "CABHT", Event = "PASSENGER_Cabin_Heat_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
+        l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(682, 52, 84, 318), Key = "CABAIR", Event = "PASSENGER_Cabin_Air_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
+        string[,] audio = { { "COM1\nMIC", "COM1T", "COM_1_Mic" }, { "COM1", "COM1R", "COM_1" }, { "COM2\nMIC", "COM2T", "COM_2_Mic" }, { "COM2", "COM2R", "COM_2" },
+            { "COM3\nMIC", null, null }, { "COM3", null, null }, { "COM\n1/2", null, null }, { "TEL", null, null },
+            { "PA", null, "PA" }, { "SPKR", "SPKR", "SPKR" }, { "MKR\nMUTE", "MKR", "MKR" }, { "HI\nSENS", "HISENS", "HI" },
+            { "DME", "DMES", "DME" }, { "NAV1", "NAV1S", "NAV_1" }, { "ADF", "ADFS", "ADF" }, { "NAV2", "NAV2S", "NAV_2" }, { "AUX", null, null },
+            { "MAN\nSQ", null, "MAN_SQ" }, { "PLAY", null, "Play" }, { "PILOT", "ICS1", "Isolate_Pilot" }, { "COPLT", "ICS2", "Isolate_Copilot" } };
+        for (int i = 0; i < audio.GetLength(0); i++)
+        {
+            float x = i < 8 ? 14 + i * 78 : i < 12 ? 648 + (i - 8) * 77 : i < 17 ? 14 + (i - 12) * 78 : i < 19 ? 418 + (i - 17) * 77 : 588 + (i - 19) * 78;
+            l.Add(new LCtl { Is = LCtl.Kind.Key, Half = i < 12 ? 2 : 3, Box = new RectangleF(x, 14, 70, 29), Label = audio[i, 0], Key = audio[i, 1],
+                Event = audio[i, 2] == null ? null : "AS1000_MID_" + audio[i, 2], Select = i == 0 || i == 2 });
+        }
+        l.Add(new LCtl { Is = LCtl.Kind.Baro, Half = 3, Box = new RectangleF(753, 9, 30, 30), Key = "AUDVOL", Event = "AS1000_MID_Pass_Pilot", Step = 5, Lo = 0, Hi = 100 });
+        l.Add(new LCtl { Is = LCtl.Kind.Backup, Half = 3, Box = new RectangleF(908, 7, 34, 34), Key = "BACKUP", Event = "AS1000_MID_Display_Backup" });
+        return l.ToArray();
+    }
+    static LCtl Small(int gauge, string key, string ev, double step, double lo, double hi)
+    {
+        return new LCtl { Is = LCtl.Kind.Baro, Box = new RectangleF(GX + gauge * GDX - 115, GY + 79, 30, 30), Key = key, Event = ev, Step = step, Lo = lo, Hi = hi };
+    }
+
+    // the instruments: where each is drawn, and what it shows (redrawn when that changes)
+    public static RectangleF GaugeBox(int i) { float r = (GR + 3) * GS; return new RectangleF(GX + i * GDX - r, GY - r, 2 * r, 2 * r); }
+    static GraphicsState Larger(Graphics g, float cx)
+    {
+        GraphicsState st = g.Save();
+        g.TranslateTransform(cx, GY);
+        g.ScaleTransform(GS, GS);
+        g.TranslateTransform(-cx, -GY);
+        return st;
+    }
+
+    // -------------------------------------------------------------- what the mouse asks for
+    // the travel of a pull lever's knob, and the height of its middle at v percent
+    public static float Travel() { return PullBottom - PullTop; }
+    const float ButtonPart = 0.62f;      // the button's radius, of the knob's
+    static float KnobR(LCtl c) { return c.OutIsOn ? 21 : 28; }
+    static float PullY(LCtl c, double v)
+    {
+        float t = (float)(Math.Max(0, Math.Min(100, v)) / 100);
+        return c.OutIsOn ? PullTop + t * (PullBottom - PullTop) : PullBottom - t * (PullBottom - PullTop);
+    }
+    // the key position (0 OFF, 1 R, 2 L, 3 BOTH, 4 START) and the tank (0 left, 1 both, 2 right) nearest a point;
+    // the tank is -1 on the selector's title, which chooses nothing
+    public static int MagAt(PointF p) { return Nearest(MagAngle, p.X - MX, p.Y - MY); }
+    public static int TankAt(PointF p) { return p.Y < 260 && p.X < 780 ? -1 : Nearest(TankAngle, p.X - TX, p.Y - TY); }
+    // on the key or the selector's handle itself, not on the positions round it
+    public static bool OnHandle(LCtl c, PointF p)
+    {
+        bool mag = c.Is == LCtl.Kind.Mag;
+        float dx = p.X - (mag ? MX : TX), dy = p.Y - (mag ? MY : TY), r = mag ? 30 : 44;
+        return dx * dx + dy * dy <= r * r;
+    }
+    static int Nearest(float[] angles, float dx, float dy)
+    {
+        double a = Math.Atan2(dx, -dy) * 180 / Math.PI;
+        int best = 0;
+        for (int i = 1; i < angles.Length; i++) if (Math.Abs(a - angles[i]) < Math.Abs(a - angles[best])) best = i;
+        return best;
+    }
+    public static int FlapAt(PointF p) { return Math.Max(0, Math.Min(3, (int)Math.Round((p.Y - FlapTop) / FlapStep))); }
+    public static double ClampTrim(double v) { return Math.Max(TrimMin, Math.Min(TrimMax, v)); }
+
+    // -------------------------------------------------------------- drawing
+    static void Box(Graphics g, float x, float y, float w, float h, bool upper)
+    {
+        G1000.Fill(g, new RectangleF(x, y, w, h), 8, upper ? Color.FromArgb(66, 71, 77) : Color.FromArgb(38, 40, 43), upper ? Color.FromArgb(50, 54, 59) : Color.FromArgb(26, 27, 29), Color.FromArgb(84, 88, 94));
+    }
+
+    // the line round a group of the audio panel's keys
+    static void Frame(Graphics g, float x, float w)
+    {
+        G1000.Fill(g, new RectangleF(x, 3, w, 42), 5, Color.FromArgb(38, 40, 43), Color.FromArgb(28, 30, 32), Color.FromArgb(130, 134, 140));
+    }
+
+    static void Slot(Graphics g, float x, float y0, float y1, float w)
+    {
+        G1000.Fill(g, new RectangleF(x - w / 2, y0, w, y1 - y0), w / 2, Color.FromArgb(8, 8, 9), Color.FromArgb(16, 17, 18), Color.FromArgb(70, 73, 78));
+    }
+
+    static void Label(Graphics g, string s, float x, float y, float size) { G1000.Text(g, s, x, y, size, G1000.Ink); }
+    static void Faint(Graphics g, string s, float x, float y, float size) { G1000.Text(g, s, x, y, size, G1000.Dim); }
+
+    // part h without what moves
+    public static void DrawHalf(Graphics g, int h)
+    {
+        if (h > 1)
+        {
+            G1000.Fill(g, new RectangleF(2, 1, 956, AudioH - 2), 8, Color.FromArgb(44, 46, 49), Color.FromArgb(30, 32, 34), Color.FromArgb(70, 73, 77));
+            if (h == 2) { Frame(g, 8, 630); return; }
+            Frame(g, 8, 396);
+            Frame(g, 582, 156);
+            Label(g, "ICS", 662, 8.5f, 8);
+            using (Pen p = new Pen(Color.FromArgb(96, 100, 106), 4)) g.DrawEllipse(p, 749, 5, 38, 38);
+            Label(g, "PILOT", 814, 17, 11); Faint(g, "VOLUME", 814, 31, 10);
+            Label(g, "DISPLAY", 876, 17, 11); Label(g, "BACKUP", 876, 31, 11);
+            return;
+        }
+        if (h == 0)
+        {
+            Box(g, 8, 6, 380, 222, true);
+            Label(g, "LIGHTS", 198, 22, 13);
+            Box(g, 8, 236, 270, 142, false);
+            Label(g, "MAGNETOS", MX, 249, 13);
+            string[] mag = { "OFF", "R", "L", "BOTH", "START" };
+            for (int i = 0; i < 5; i++)
+            {
+                double a = MagAngle[i] * Math.PI / 180;
+                Label(g, mag[i], MX + (float)Math.Sin(a) * 66, MY - (float)Math.Cos(a) * 48, 12);
+            }
+            Faint(g, "START: HOLD", MX, 366, 10);
+            Box(g, 286, 236, 200, 142, false);
+            Label(g, "PARKING BRAKE", 386, 249, 13);
+            Box(g, 494, 236, 150, 142, false);
+            Label(g, "ALT STATIC AIR", 569, 249, 13); Faint(g, "PULL ON", 569, 366, 10);
+            Box(g, 396, 6, 736, 222, true);
+            for (int i = 0; i < 3; i++) { GraphicsState st = Larger(g, GX + i * GDX); Dial(g, i); g.Restore(st); }
+            Box(g, 652, 236, 480, 142, false);
+            Label(g, "FUEL SELECTOR", 716, 249, 13);
+            Label(g, "BOTH", TX, 248, 14); Faint(g, "ALL FLIGHT ATTITUDES", TX, 262, 9);
+            string[] side = { "LEFT", "RIGHT" };
+            for (int i = 0; i < 2; i++)
+            {
+                float x = TX + (i == 0 ? -118 : 118);
+                Label(g, side[i], x, TY - 10, 14); Faint(g, "LEVEL FLIGHT", x, TY + 6, 9); Faint(g, "ONLY", x, TY + 17, 9);
+            }
+            Label(g, "FUEL SHUTOFF", 1062, 249, 13);
+            return;
+        }
+        Box(g, 8, 6, 150, 372, false);
+        Label(g, "ELEVATOR TRIM", 83, 22, 13);
+        Label(g, "NOSE DOWN", 83, 42, 11); Label(g, "NOSE UP", 83, 346, 11);
+        Slot(g, 46, TrimTop - 8, TrimBottom + 8, 14);
+        float to = TrimY(TakeOff);
+        using (Pen p = new Pen(G1000.Ink, 2)) g.DrawLine(p, 26, to, 38, to);
+        G1000.Text(g, "T/O", 22, to - 9, 10, G1000.Ink);
+        Box(g, 166, 6, 120, 372, false);
+        Label(g, "THROTTLE", 226, 22, 14); Faint(g, "PUSH OPEN", 226, 39, 10);
+        Slot(g, 240, PullTop - 14, PullBottom + 14, 16);
+        Faint(g, "OPEN", 190, PullTop, 11); Faint(g, "IDLE", 190, PullBottom, 11);
+        Box(g, 294, 6, 120, 372, false);
+        Label(g, "MIXTURE", 354, 22, 14); Faint(g, "PULL LEAN", 354, 39, 10);
+        Slot(g, 368, PullTop - 14, PullBottom + 14, 16);
+        Faint(g, "RICH", 317, PullTop, 11); Faint(g, "CUTOFF", 317, PullBottom, 11);
+        Box(g, 422, 6, 150, 372, false);
+        Label(g, "WING FLAPS", 497, 22, 14);
+        Slot(g, FlapX, FlapTop - 12, FlapTop + 3 * FlapStep + 12, 16);
+        string[] flap = { "UP", "10°", "20°", "FULL" }, speed = { null, "110 KIAS", "85 KIAS", "85 KIAS" };
+        for (int i = 0; i < 4; i++)
+        {
+            float y = FlapTop + i * FlapStep;
+            Label(g, flap[i], 452, y, 14);
+            if (speed[i] != null) Faint(g, speed[i], 452, y + 15, 9);
+            using (Pen p = new Pen(G1000.Dim, 1.5f)) g.DrawLine(p, 475, y, 485, y);
+        }
+        Box(g, 580, 6, 192, 372, false);
+        string[] cabin = { "CABIN HT", "CABIN AIR" };
+        for (int i = 0; i < 2; i++)
+        {
+            float x = 628 + i * 96;
+            Label(g, cabin[i], x, 22, 14); Faint(g, "PULL ON", x, 39, 10);
+            Slot(g, x, PullTop - 14, PullBottom + 14, 12);
+        }
+    }
+
+    static float TrimY(double pct) { return (float)(TrimTop + (ClampTrim(pct) - TrimMin) / (TrimMax - TrimMin) * (TrimBottom - TrimTop)); }
+
+    // what control c shows, for telling when to draw it again; v is its value
+    public static string Shows(LCtl c, double v)
+    {
+        double n = Math.Round(v, c.Is == LCtl.Kind.Baro ? 2 : 1);
+        return n.ToString(CultureInfo.InvariantCulture) + (c.Is == LCtl.Kind.Flaps ? "/" + Math.Round(N("FLAPDEG")).ToString(CultureInfo.InvariantCulture) : "");
+    }
+    public static string GaugeShows(int i)
+    {
+        if (i == 0) return Math.Round(N("IAS"), 1) + "/" + Math.Round(N("TASCAL"), 1);
+        if (i == 1) return Math.Round(N("PITCH"), 1) + "/" + Math.Round(N("BANK"), 1) + "/" + Math.Round(N("BARS")) + "/" + (N("SUCT") > 2.3);
+        return Math.Round(N("ALTIM")) + "/" + Math.Round(N("BAROHG"), 2);
+    }
+
+    // a value of the sim, 0 while there is none
+    public static double N(string key)
+    {
+        object o;
+        if (!Feed.Values.TryGetValue(key, out o) || !(o is double)) return 0;
+        double d = (double)o;
+        return double.IsNaN(d) || double.IsInfinity(d) ? 0 : d;
+    }
+
+    // a control at value v; hot: under the pointer, down: being operated; pressed: how far the button in its knob is in, 0 to 1
+    public static void Draw(Graphics g, LCtl c, double v, bool hot, bool down, float pressed)
+    {
+        Color edge = hot ? G1000.Lit : Color.FromArgb(12, 12, 13);
+        float x = c.Box.X + c.Box.Width / 2, y = c.Box.Y;
+        switch (c.Is)
+        {
+            case LCtl.Kind.Toggle:
+            case LCtl.Kind.Dead:
+            {
+                bool on = v > 0.5, dead = c.Is == LCtl.Kind.Dead;
+                float cy = y + 42;
+                G1000.Text(g, c.Label, x, y + 9, 11, dead ? Color.FromArgb(120, 124, 130) : G1000.Ink);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 25, 27))) g.FillEllipse(b, x - 12, cy - 12, 24, 24);
+                using (Pen p = new Pen(hot ? G1000.Lit : Color.FromArgb(150, 154, 160), hot ? 2 : 1.4f)) g.DrawEllipse(p, x - 12, cy - 12, 24, 24);
+                float ty = cy + (on ? -17 : 17);
+                Color f = dead ? Color.FromArgb(110, 113, 118) : c.Face;
+                using (Pen p = new Pen(Shade(f, 0.75f), 9)) { p.StartCap = LineCap.Round; g.DrawLine(p, x, cy, x, ty); }
+                using (SolidBrush b = new SolidBrush(f)) g.FillEllipse(b, x - 7.5f, ty - 7.5f, 15, 15);
+                if (!dead) G1000.Text(g, on ? "ON" : "OFF", x + 25, cy, 10, on ? Green : G1000.Dim);
+                break;
+            }
+            case LCtl.Kind.Key:
+            {
+                // lit: a white triangle over the key, as the cockpit has it
+                bool dead = c.Event == null;
+                G1000.Fill(g, c.Box, 5, down ? Color.FromArgb(20, 21, 22) : Color.FromArgb(62, 64, 68), down ? Color.FromArgb(34, 36, 38) : Color.FromArgb(30, 32, 34), edge);
+                Color ink = dead ? Color.FromArgb(104, 108, 114) : G1000.Ink;
+                float ky = y + c.Box.Height / 2 + (down ? 1 : 0);
+                int n = c.Label.IndexOf('\n');
+                if (n < 0) G1000.Text(g, c.Label, x, ky + 1, 13, ink);
+                else { G1000.Text(g, c.Label.Substring(0, n), x, ky - 5, 11, ink); G1000.Text(g, c.Label.Substring(n + 1), x, ky + 7, 11, ink); }
+                if (v > 0.5) using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, new[] { new PointF(x - 7, y - 9), new PointF(x + 7, y - 9), new PointF(x, y - 2) });
+                break;
+            }
+            case LCtl.Kind.Backup:
+                Knob(g, x, y + 17, 15, down || v > 0.5 ? Color.FromArgb(120, 24, 28) : Red, hot, -1);
+                if (v > 0.5) using (Pen p = new Pen(Amber, 2.5f)) g.DrawEllipse(p, x - 15, y + 2, 30, 30);
+                break;
+            case LCtl.Kind.Mag:
+            {
+                G1000.Ring(g, MX, MY, 28, 0, hot, down);
+                GraphicsState st = g.Save();
+                g.TranslateTransform(MX, MY);
+                g.RotateTransform(MagAngle[Math.Max(0, Math.Min(4, (int)Math.Round(v)))]);
+                G1000.Fill(g, new RectangleF(-5.5f, -25.5f, 11, 49), 5, Color.FromArgb(206, 180, 112), Color.FromArgb(136, 112, 60), Color.FromArgb(60, 48, 24));
+                using (SolidBrush b = new SolidBrush(Color.White)) g.FillRectangle(b, -1.5f, -23.5f, 3, 12);
+                g.Restore(st);
+                break;
+            }
+            case LCtl.Kind.Brake:
+            {
+                // the handle stands upright when set and lies across when released
+                bool on = v > 0.5;
+                const float cy = 310;
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 24, cy - 24, 48, 48);
+                using (Pen p = new Pen(Color.FromArgb(90, 94, 100), 1.4f)) g.DrawEllipse(p, x - 24, cy - 24, 48, 48);
+                RectangleF bar = !on ? new RectangleF(x - 48, cy - 13, 96, 26) : new RectangleF(x - 13, cy - 48, 26, 96);
+                G1000.Fill(g, bar, 9, Color.FromArgb(96, 98, 102), Color.FromArgb(36, 37, 39), edge);
+                using (Pen p = new Pen(on ? Amber : Color.FromArgb(150, 154, 160), 3))
+                    if (!on) g.DrawLine(p, x - 36, cy, x + 36, cy); else g.DrawLine(p, x, cy - 36, x, cy + 36);
+                G1000.Text(g, on ? "SET" : "RELEASED", x, 367, 13, on ? Amber : G1000.Dim);
+                break;
+            }
+            case LCtl.Kind.Baro:
+                G1000.Ring(g, x, y + 15, 14, (float)(v / c.Step * 15 % 360), hot, down);
+                break;
+            case LCtl.Kind.Pull: Pull(g, c, x, v, hot, pressed); break;
+            case LCtl.Kind.PushPull:
+            {
+                bool outside = (v > 0.5) == c.OutIsOn;
+                float ky = y + 30 + (outside ? 28 : 0);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 19, y + 11, 38, 38);
+                using (Pen p = new Pen(Color.FromArgb(140, 144, 150), 8)) g.DrawLine(p, x, y + 30, x, ky);
+                Knob(g, x, ky, 17, c.Face, hot, -1);
+                G1000.Text(g, c.Key == "VALVE" ? (outside ? "OFF" : "OPEN") : outside ? "ON" : "OFF", x, y + 94, 12, outside ? Amber : c.Key == "VALVE" ? Green : G1000.Dim);
+                break;
+            }
+            case LCtl.Kind.Flaps:
+            {
+                float fy = FlapTop + (float)(Math.Max(0, Math.Min(100, v)) / 100 * 3 * FlapStep), real = FlapTop + (float)Math.Max(0, Math.Min(3, N("FLAPDEG") / 10)) * FlapStep;
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(0x20, 0xCE, 0xFF))) g.FillPolygon(b, new[] { new PointF(499, real), new PointF(488, real - 6), new PointF(488, real + 6) });
+                G1000.Fill(g, new RectangleF(FlapX - 26, fy - 13, 64, 26), 9, Color.FromArgb(206, 208, 210), Color.FromArgb(120, 123, 128), edge);
+                using (Pen p = new Pen(Color.FromArgb(60, 62, 66), 2)) g.DrawLine(p, FlapX - 15, fy, FlapX + 27, fy);
+                break;
+            }
+            case LCtl.Kind.Trim:
+            {
+                using (SolidBrush b = new SolidBrush(G1000.Ink))
+                {
+                    float ty = TrimY(v);
+                    g.FillRectangle(b, 40, ty - 2.5f, 12, 5);
+                }
+                RectangleF w = new RectangleF(82, TrimTop - 8, 44, TrimBottom - TrimTop + 16);
+                G1000.Fill(g, w, 10, Color.FromArgb(20, 21, 22), Color.FromArgb(20, 21, 22), edge);
+                // the wheel's ridges, seen from its edge: closer together towards the ends
+                double turn = v * 6;
+                float mid = (w.Top + w.Bottom) / 2, half = w.Height / 2 - 6;
+                for (int i = 0; i < 24; i++)
+                {
+                    double a = (i * 15 + turn) % 360 * Math.PI / 180;
+                    if (Math.Cos(a) <= 0.05) continue;
+                    float ry = mid + (float)Math.Sin(a) * half;
+                    int lum = 40 + (int)(70 * Math.Cos(a));
+                    using (Pen p = new Pen(Color.FromArgb(lum, lum, lum + 3), 1 + 6 * (float)Math.Cos(a))) g.DrawLine(p, w.Left + 6, ry, w.Right - 6, ry);
+                }
+                G1000.Text(g, (v > 0.05 ? "UP " : v < -0.05 ? "DN " : "") + Math.Abs(v).ToString("0", CultureInfo.InvariantCulture) + " %", 83, 363, 12, G1000.Dim);
+                break;
+            }
+            case LCtl.Kind.Tank:
+            {
+                int at = Tank(v);
+                if (at < 0) { G1000.Text(g, "OFF", TX + 40, TY + 34, 12, Amber); at = 1; }
+                GraphicsState st = g.Save();
+                g.TranslateTransform(TX, TY);
+                g.RotateTransform(TankAngle[at]);
+                using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-18, -64, 36, 107), Color.FromArgb(236, 238, 240), Color.FromArgb(120, 123, 128), 90f))
+                using (Pen p = new Pen(edge, hot ? 2 : 1.2f))
+                {
+                    PointF[] arrow = { new PointF(0, -63), new PointF(12, 0), new PointF(17, 42), new PointF(-17, 42), new PointF(-12, 0) };
+                    g.FillPolygon(b, arrow); g.DrawPolygon(p, arrow);
+                }
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(28, 29, 31))) g.FillEllipse(b, -13, -13, 26, 26);
+                g.Restore(st);
+                break;
+            }
+        }
+    }
+
+    // the selector's position for the sim's FUEL TANK SELECTOR (1 all, 2 left, 3 right), -1 when it is off
+    public static int Tank(double v) { int t = (int)Math.Round(v); return t == 1 ? 1 : t == 2 ? 0 : t == 3 ? 2 : -1; }
+
+    static Color Shade(Color c, float f)
+    {
+        return Color.FromArgb(Math.Min(255, (int)(c.R * f)), Math.Min(255, (int)(c.G * f)), Math.Min(255, (int)(c.B * f)));
+    }
+
+    // a knob on its shaft; button: how far its button is in, 0 to 1, or -1 if it has none
+    static void Knob(Graphics g, float x, float y, float r, Color face, bool hot, float button)
+    {
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(100, 0, 0, 0))) g.FillEllipse(b, x - r - 1, y - r + 2, 2 * r + 2, 2 * r + 2);
+        RectangleF q = new RectangleF(x - r, y - r, 2 * r, 2 * r);
+        using (LinearGradientBrush b = new LinearGradientBrush(q, Shade(face, 1.5f), Shade(face, 0.6f), 60f)) g.FillEllipse(b, q);
+        using (Pen p = new Pen(hot ? G1000.Lit : Color.FromArgb(120, 124, 128), hot ? 2 : 1.1f)) g.DrawEllipse(p, q);
+        float s = r * ButtonPart;
+        if (button < 0)
+        {
+            using (Pen p = new Pen(Shade(face, 0.45f), 1.5f)) g.DrawEllipse(p, x - s, y - s, 2 * s, 2 * s);
+            return;
+        }
+        // further in: smaller, darker and lower in its hole, whose upper edge throws a shadow on it
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 10, 11))) g.FillEllipse(b, x - s - 1.5f, y - s - 1.5f, 2 * s + 3, 2 * s + 3);
+        s *= 1 - 0.26f * button;
+        float cy = y + r * 0.07f * button, lum = 1 - 0.45f * button;
+        RectangleF t = new RectangleF(x - s, cy - s, 2 * s, 2 * s);
+        using (LinearGradientBrush b = new LinearGradientBrush(t, Shade(Color.FromArgb(224, 226, 222), lum), Shade(Color.FromArgb(150, 152, 148), lum), 60f)) g.FillEllipse(b, t);
+    }
+
+    static void Pull(Graphics g, LCtl c, float x, double v, bool hot, float pressed)
+    {
+        float y = PullY(c, v);
+        using (Pen p = new Pen(Color.FromArgb(150, 154, 160), c.OutIsOn ? 6 : 8)) if (y > PullTop) g.DrawLine(p, x, PullTop - 6, x, y);
+        Knob(g, x, y, KnobR(c), c.Face, hot, c.Button ? pressed : -1);
+        G1000.Text(g, Math.Round(v).ToString(CultureInfo.InvariantCulture) + " %", x, 360, c.OutIsOn ? 12 : 14, G1000.Ink);
+    }
+
+    // -------------------------------------------------------------- the standby instruments
+    static readonly double[] KnotsAt = { 0, 40, 60, 80, 100, 120, 140, 160, 180, 200 }, KnotsAngle = { 0, 34, 78, 124, 160, 196, 227, 256, 285, 316 };
+    static float Knots(double kt)
+    {
+        kt = Math.Max(0, Math.Min(205, kt));
+        int i = 1;
+        while (i < KnotsAt.Length - 1 && kt > KnotsAt[i]) i++;
+        return (float)(KnotsAngle[i - 1] + (kt - KnotsAt[i - 1]) / (KnotsAt[i] - KnotsAt[i - 1]) * (KnotsAngle[i] - KnotsAngle[i - 1]));
+    }
+
+    static void Tick(Graphics g, float cx, float deg, float r0, float r1, Color c, float w)
+    {
+        double a = deg * Math.PI / 180;
+        float s = (float)Math.Sin(a), k = -(float)Math.Cos(a);
+        using (Pen p = new Pen(c, w)) g.DrawLine(p, cx + s * r0, GY + k * r0, cx + s * r1, GY + k * r1);
+    }
+    static void On(Graphics g, string t, float cx, float deg, float r, float size)
+    {
+        double a = deg * Math.PI / 180;
+        G1000.Text(g, t, cx + (float)Math.Sin(a) * r, GY - (float)Math.Cos(a) * r, size, Color.White);
+    }
+    static void Arc(Graphics g, float cx, double from, double to, float r, Color c, float w)
+    {
+        float a = Knots(from);
+        using (Pen p = new Pen(c, w)) g.DrawArc(p, cx - r, GY - r, 2 * r, 2 * r, a - 90, Knots(to) - a);
+    }
+
+    // an instrument's face, which does not move
+    static void Dial(Graphics g, int i)
+    {
+        float cx = GX + i * GDX;
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 32, 35))) g.FillEllipse(b, cx - GR - 2, GY - GR - 2, 2 * GR + 4, 2 * GR + 4);
+        using (Pen p = new Pen(Color.FromArgb(104, 108, 114), 2)) g.DrawEllipse(p, cx - GR - 1, GY - GR - 1, 2 * GR + 2, 2 * GR + 2);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 11, 12))) g.FillEllipse(b, cx - GR + 4, GY - GR + 4, 2 * GR - 8, 2 * GR - 8);
+        if (i == 0)
+        {
+            Arc(g, cx, 48, 129, 77, Color.FromArgb(40, 170, 80), 5);
+            Arc(g, cx, 129, 163, 77, Color.FromArgb(230, 200, 40), 5);
+            Arc(g, cx, 40, 85, 71.5f, Color.White, 4);
+            for (int kt = 40; kt <= 200; kt += 5) Tick(g, cx, Knots(kt), kt % 10 == 0 ? 66 : 71, 79, Color.White, kt % 10 == 0 ? 2 : 1);
+            Tick(g, cx, Knots(163), 64, 80, Color.Red, 3);
+            for (int kt = 40; kt <= 200; kt += 20) On(g, kt.ToString(CultureInfo.InvariantCulture), cx, Knots(kt), 53, 13);
+            G1000.Text(g, "KNOTS", cx, GY + 28, 9, G1000.Dim);
+        }
+        else if (i == 2)
+        {
+            for (int t = 0; t < 50; t++) Tick(g, cx, t * 7.2f, t % 5 == 0 ? 67 : 73, 79, Color.White, t % 5 == 0 ? 2 : 1);
+            for (int t = 0; t < 10; t++) On(g, t.ToString(CultureInfo.InvariantCulture), cx, t * 36, 57, 15);
+            G1000.Text(g, "ALT", cx - 24, GY - 18, 11, Color.White);
+        }
+    }
+
+    // what moves on instrument i
+    public static void DrawGauge(Graphics g, int i)
+    {
+        float cx = GX + i * GDX;
+        GraphicsState whole = Larger(g, cx);
+        if (i == 0)
+        {
+            double cal = N("TASCAL");
+            if (cal > 0.05) G1000.Text(g, "TAS " + cal.ToString("0.#", CultureInfo.InvariantCulture), cx, GY - 30, 9, G1000.Dim);
+            Hand(g, cx, Knots(N("IAS")), 70, 6, 18, Color.White);
+        }
+        else if (i == 1) Horizon(g, cx);
+        else
+        {
+            double alt = N("ALTIM");
+            G1000.Fill(g, new RectangleF(cx + 13, GY - 9, 40, 18), 2, Color.FromArgb(28, 29, 31), Color.FromArgb(28, 29, 31), Color.FromArgb(120, 124, 130));
+            G1000.Text(g, N("BAROHG").ToString("0.00", CultureInfo.InvariantCulture), cx + 33, GY + 1, 12, Color.White);
+            // 10,000 ft: a thin hand with a triangle at the rim; 1,000 ft: short and wide; 100 ft: long
+            GraphicsState st = g.Save();
+            g.TranslateTransform(cx, GY);
+            g.RotateTransform((float)(alt / 100000 * 360 % 360));
+            using (Pen p = new Pen(Color.White, 1.5f)) g.DrawLine(p, 0, 0, 0, -66);
+            using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, new[] { new PointF(0, -66), new PointF(-6, -78), new PointF(6, -78) });
+            g.Restore(st);
+            Hand(g, cx, (float)(alt / 10000 * 360 % 360), 42, 10, 12, Color.White);
+            Hand(g, cx, (float)(alt / 1000 * 360 % 360), 70, 6, 18, Color.White);
+        }
+        g.Restore(whole);
+    }
+
+    static void Hand(Graphics g, float cx, float deg, float len, float w, float tail, Color c)
+    {
+        GraphicsState st = g.Save();
+        g.TranslateTransform(cx, GY);
+        g.RotateTransform(deg);
+        using (SolidBrush b = new SolidBrush(c))
+        using (Pen p = new Pen(Color.Black, 1))
+        {
+            PointF[] hand = { new PointF(0, -len), new PointF(w / 2, -len + w * 1.6f), new PointF(w / 2 * 0.8f, 0), new PointF(-w / 2 * 0.8f, 0), new PointF(-w / 2, -len + w * 1.6f) };
+            g.FillPolygon(b, hand); g.DrawPolygon(p, hand);
+            using (Pen t = new Pen(Color.FromArgb(70, 72, 76), w * 0.8f)) g.DrawLine(t, 0, 0, 0, tail);
+            using (SolidBrush hub = new SolidBrush(Color.FromArgb(48, 50, 54))) g.FillEllipse(hub, -7, -7, 14, 14);
+        }
+        g.Restore(st);
+    }
+
+    // The sim's pitch is + nose down and its bank + left wing down.
+    static void Horizon(Graphics g, float cx)
+    {
+        const float R = GR - 5, Deg = 1.7f;
+        float pitch = -(float)Math.Max(-40, Math.Min(40, N("PITCH"))), bank = -(float)N("BANK");
+        GraphicsState st = g.Save();
+        g.TranslateTransform(cx, GY);
+        GraphicsState level = g.Save();
+        g.RotateTransform(-bank);
+        // the disc first (its rim smooth), then the ground as a part of it, so no clipping is needed
+        float y = Math.Max(-R + 1, Math.Min(R - 1, pitch * Deg));
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(58, 128, 190))) g.FillEllipse(b, -R, -R, 2 * R, 2 * R);
+        float a = (float)(Math.Asin(y / R) * 180 / Math.PI);
+        using (GraphicsPath ground = new GraphicsPath())
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(126, 78, 42)))
+        {
+            ground.AddArc(-R, -R, 2 * R, 2 * R, a, 180 - 2 * a);
+            ground.CloseFigure();
+            g.FillPath(b, ground);
+        }
+        float half = (float)Math.Sqrt(R * R - y * y);
+        using (Pen p = new Pen(Color.White, 2)) g.DrawLine(p, -half, y, half, y);
+        using (Pen p = new Pen(Color.White, 1.3f))
+            for (int d = -30; d <= 30; d += 5)
+            {
+                float ly = (pitch - d) * Deg, w = d % 10 == 0 ? 20 : 9;
+                if (d == 0 || Math.Abs(ly) > 48) continue;
+                g.DrawLine(p, -w, ly, w, ly);
+            }
+        // the bank scale turns with the horizon; the pointer at the top stays
+        foreach (int t in new[] { -90, -60, -30, -20, -10, 0, 10, 20, 30, 60, 90 })
+        {
+            GraphicsState s2 = g.Save();
+            g.RotateTransform(t);
+            using (Pen p = new Pen(Color.White, t % 30 == 0 ? 2.4f : 1.3f)) g.DrawLine(p, 0, -R + 1, 0, -R + (t % 30 == 0 ? 12 : 8));
+            g.Restore(s2);
+        }
+        g.Restore(level);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(250, 150, 40)))
+            g.FillPolygon(b, new[] { new PointF(0, -R + 13), new PointF(-6, -R + 24), new PointF(6, -R + 24) });
+        float bars = -(float)N("BARS") / 100 * 12;
+        using (Pen p = new Pen(Color.FromArgb(250, 150, 40), 3.4f))
+        {
+            g.DrawLine(p, -42, bars, -15, bars); g.DrawLine(p, 15, bars, 42, bars);
+            g.DrawLines(p, new[] { new PointF(-15, bars), new PointF(0, bars + 8), new PointF(15, bars) });
+        }
+        if (N("SUCT") <= 2.3)
+        {
+            using (SolidBrush b = new SolidBrush(Red)) g.FillRectangle(b, 24, 28, 34, 15);
+            G1000.Text(g, "GYRO", 41, 36, 11, Color.White);
+        }
+        g.Restore(st);
+    }
+}
+
+// The Skyhawk's window: the two units, the audio panel and the panel under it (Lower), in logical units scaled to
+// the window with the aspect kept.
+class SkyhawkForm : PanelWindow
+{
+    const string Keys_ = "c172.";        // its keys in MSFS_PAP.ini
+    const float StepPx = 9;              // a knob dragged this far (logical) turns one step
+    bool stacked;                        // the MFD under the PFD (a tall window) rather than beside it
+    float k = 1, ox, oy;                 // logical -> client pixels: x * k + ox
+    Bitmap background;
+    bool paintedReady, paintedConnected;
+    readonly float[,,] turned = new float[2, G1000.Controls.Length, 2];   // degrees each ring has been turned
+    int hotU = -1, hotC = -1, hotPart;   // the part under the pointer
+    int downU = -1, downC = -1, downPart; // the part being operated
+    PointF downAt;
+    int dragged;                         // steps a dragged knob has turned
+    bool wasDragged;
+    int lost;                            // frames with the button found up while operating
+    int wheel;                           // wheel movement short of a notch
+    // the panel under the units (Lower): the control under the pointer and the one being operated
+    int hotL = -1, downL = -1;
+    readonly float[] pressed = new float[Lower.Controls.Length];   // how far the button in a lever's knob is in, 0 to 1
+    int wheeled = -1, wheeledAt;         // the lever last moved with the wheel, and when
+    const float TurnPx = 32;             // the magneto key and the fuel selector dragged this far (logical) go one position on
+    int startAt;                         // the position they were in when taken
+    double startV;                       // a lever's value when it was taken
+    bool startUsed;                      // the key was held at START, let go at startEnd; startAgain: when BOTH was last sent
+    int startEnd, startAgain;
+    readonly string[] shown = new string[Lower.Controls.Length], gauges = new string[3];
+    readonly Dictionary<string, double> asked = new Dictionary<string, double>();    // set, but not yet said back by the sim
+    readonly Dictionary<string, int> askedAt = new Dictionary<string, int>();
+    readonly Timer pan = new Timer();    // an arrow of the stick held: pans again
+
+    static bool Ready { get { object o; return Feed.Connected && Feed.Values.TryGetValue("G1000", out o) && (bool)o; } }
+    float CW { get { return stacked ? G1000.W : 2 * G1000.W; } }
+    float CH { get { return stacked ? TallH : WideH; } }
+    static readonly float WideH = Lower.AudioH + G1000.H + Lower.H, TallH = 2 * (Lower.AudioH + G1000.H) + Lower.H * (Fit(0) + Fit(1));
+    float UX(int u) { return stacked ? 0 : u * G1000.W; }
+    float UY(int u) { return stacked ? u * G1000.H : 0; }
+    const int Parts = 4;
+    // Lower's parts: 0 and 1 at the bottom (in the tall arrangement the wide one is made smaller to fit), 2 and 3 over them
+    static float Fit(int h) { return Math.Min(1, G1000.W / Lower.Wide[h]); }
+    float LK(int h) { return stacked ? Fit(h) : 1; }
+    float LX(int h) { return stacked ? (G1000.W - Lower.Wide[h] * Fit(h)) / 2 : h == 1 ? Lower.Wide[0] : h == 3 ? Lower.Wide[2] : 0; }
+    float LY(int h)
+    {
+        if (h > 1) return stacked ? 2 * G1000.H + (h - 2) * Lower.AudioH : G1000.H;
+        return stacked ? 2 * (Lower.AudioH + G1000.H) + h * Lower.H * Fit(0) : Lower.AudioH + G1000.H;
+    }
+
+    public SkyhawkForm()
+    {
+        Text = PanelApp.Name + " - C172";
+        if (PanelApp.AppIcon != null) Icon = PanelApp.AppIcon;
+        BackColor = Color.Black;
+        KeyPreview = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        StartPosition = FormStartPosition.Manual;
+        MinimumSize = new Size(480, 240);
+        popups = new Popups(this);
+        TitleStrip strip = new TitleStrip(this);
+        FormClosed += delegate { strip.Dispose(); };
+
+        ContextMenuStrip menu = new ContextMenuStrip();
+        fullItem = new ToolStripMenuItem("전체 화면 (F11)", null, delegate { SetFullScreen(!fullScreen); });
+        menu.Items.Add(fullItem);
+        menu.Items.Add(new ToolStripMenuItem("팝업창 모두 풀기", null, delegate { popups.ReleaseAll(); }));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("기체 선택", null, delegate { BackToPicker(); }));
+        menu.Items.Add(new ToolStripMenuItem("끝내기", null, delegate { Close(); }));
+        ContextMenuStrip = menu;
+
+        LoadSettings();
+        Timer frame = new Timer();
+        frame.Interval = 50;
+        frame.Tick += delegate
+        {
+            // a release that never came
+            if (downC >= 0 && (MouseButtons & MouseButtons.Left) == 0 && ++lost > 6) Release(false);
+            if (downL >= 0 && (MouseButtons & MouseButtons.Left) == 0 && ++lost > 6) ReleaseLower();
+            StopStarter();
+            MoveButtons();
+            if (Ready != paintedReady || Feed.Connected != paintedConnected) Invalidate();
+            else if (Ready) RedrawChanged();
+        };
+        frame.Start();
+        pan.Interval = 200;              // as often as the cockpit's stick pans while held
+        pan.Tick += delegate { if (downC >= 0) Pan(downU, downPart); else pan.Stop(); };
+        Timer saveSoon = new Timer();
+        saveSoon.Interval = 1000;
+        saveSoon.Tick += delegate { saveSoon.Stop(); SaveSettings(); };
+        Move += delegate { popups.Follow(); saveSoon.Stop(); saveSoon.Start(); };
+        Resize += delegate
+        {
+            // maximized some other way (dragged to the top edge): full screen instead
+            if (WindowState == FormWindowState.Maximized && !fullScreen && IsHandleCreated)
+                BeginInvoke((MethodInvoker)delegate { if (WindowState == FormWindowState.Maximized) SetFullScreen(true); });
+            Relayout();
+            popups.Follow();
+            saveSoon.Stop(); saveSoon.Start();
+        };
+        Activated += delegate { popups.Raise(); };
+        Deactivate += delegate { Release(false); ReleaseLower(); };
+        FormClosing += delegate
+        {
+            Release(false);
+            ReleaseLower();
+            SaveSettings();
+            if (ToPicker) popups.HandOver();
+            popups.ReleaseAll();
+        };
+        FormClosed += delegate { frame.Dispose(); pan.Dispose(); saveSoon.Dispose(); };
+        KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.F11) SetFullScreen(!fullScreen);
+            else if (e.KeyCode == Keys.Escape && fullScreen) SetFullScreen(false);
+        };
+        Relayout();
+    }
+
+    // ---------------------------------------------------------------- layout
+    protected override void Relayout()
+    {
+        Size c = ClientSize;
+        if (c.Width < 1 || c.Height < 1) return;
+        // the arrangement in which the units come out larger
+        float side = Math.Min(c.Width / (2 * G1000.W), c.Height / WideH),
+            tall = Math.Min(c.Width / G1000.W, c.Height / TallH);
+        stacked = tall > side;
+        k = Math.Max(side, tall);
+        ox = (float)Math.Round((c.Width - CW * k) / 2);
+        oy = (float)Math.Round((c.Height - CH * k) / 2);
+        if (background != null) { background.Dispose(); background = null; }
+        Invalidate();
+    }
+
+    public override bool SlotShown(int i) { return i < 2; }
+
+    public override Rectangle SlotScreenRect(int i)
+    {
+        if (i > 1) return Rectangle.Empty;
+        Rectangle r = ClientRect(new RectangleF(UX(i) + G1000.SX, UY(i) + G1000.SY, G1000.SW, G1000.SH));
+        return new Rectangle(PointToScreen(r.Location), r.Size);
+    }
+
+    // PFD 0, MFD 1. The screens' own names in the aircraft are AS1000_PFD_1 and AS1000_PFD_2 (the MFD's).
+    public override int SlotFor(string title)
+    {
+        string[] w = TitleWords(title);
+        if (Array.IndexOf(w, "MFD") >= 0) return 1;
+        int p = Array.IndexOf(w, "PFD");
+        if (p < 0) return -1;
+        return p + 1 < w.Length && w[p + 1] == "2" ? 1 : 0;
+    }
+
+    Rectangle ClientRect(RectangleF r)
+    {
+        int x0 = Px(ox + r.Left * k), y0 = Px(oy + r.Top * k);
+        return new Rectangle(x0, y0, Px(ox + r.Right * k) - x0, Px(oy + r.Bottom * k) - y0);
+    }
+
+    // ---------------------------------------------------------------- drawing
+    void Unit(Graphics g, int u) { Origin(g, UX(u), UY(u), 1); }
+    void Origin(Graphics g, float x, float y, float scale)
+    {
+        g.ResetTransform();
+        g.TranslateTransform(ox + x * k, oy + y * k);
+        g.ScaleTransform(k * scale, k * scale);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        if (background == null)
+        {
+            background = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height), PixelFormat.Format32bppPArgb);
+            using (Graphics b = Graphics.FromImage(background))
+            {
+                b.Clear(Color.Black);
+                G1000.Quality(b);
+                for (int u = 0; u < 2; u++) { Unit(b, u); G1000.DrawUnit(b, u); }
+                for (int h = 0; h < Parts; h++) { Origin(b, LX(h), LY(h), LK(h)); Lower.DrawHalf(b, h); }
+            }
+        }
+        g.DrawImageUnscaled(background, 0, 0);
+        G1000.Quality(g);
+        for (int u = 0; u < 2; u++)
+        {
+            Unit(g, u);
+            for (int i = 0; i < G1000.Controls.Length; i++)
+            {
+                if (!e.ClipRectangle.IntersectsWith(CtlRect(u, i))) continue;
+                bool down = u == downU && i == downC;
+                int hot = down ? downPart : u == hotU && i == hotC ? hotPart : 0;
+                G1000.Draw(g, G1000.Controls[i], hot, down, turned[u, i, 0], turned[u, i, 1]);
+            }
+        }
+        for (int h = 0; h < Parts; h++)
+        {
+            Origin(g, LX(h), LY(h), LK(h));
+            if (h == 0)
+                for (int i = 0; i < 3; i++) if (e.ClipRectangle.IntersectsWith(LowRect(0, Lower.GaugeBox(i)))) Lower.DrawGauge(g, i);
+            for (int i = 0; i < Lower.Controls.Length; i++)
+            {
+                LCtl c = Lower.Controls[i];
+                if (c.Half == h && e.ClipRectangle.IntersectsWith(LowRect(i))) Lower.Draw(g, c, Value(c.Key), i == hotL || i == downL, i == downL, pressed[i]);
+            }
+        }
+        g.ResetTransform();
+        paintedConnected = Feed.Connected;
+        paintedReady = Ready;
+        if (paintedReady) return;
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(0xD8, 0, 0, 0))) g.FillRectangle(b, ClientRectangle);
+        using (Font f = new Font("Bahnschrift", Math.Max(8, 40 * k), FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font f2 = new Font("Bahnschrift", Math.Max(6, 22 * k), FontStyle.Regular, GraphicsUnit.Pixel))
+        using (StringFormat sf = new StringFormat())
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(0x20, 0xCE, 0xFF)))
+        {
+            sf.Alignment = sf.LineAlignment = StringAlignment.Center;
+            float my = ClientSize.Height / 2f;
+            g.DrawString(paintedConnected ? "WAITING FOR THE SKYHAWK G1000" : "WAITING FOR MSFS2020", f, Brushes.WhiteSmoke, new RectangleF(0, my - 60 * k, ClientSize.Width, 60 * k), sf);
+            g.DrawString(PanelApp.Name + " - C172 (Skyhawk G1000)", f2, b, new RectangleF(0, my + 10 * k, ClientSize.Width, 40 * k), sf);
+        }
+    }
+
+    // control i of unit u in client pixels, with room for its edge and shadow
+    Rectangle CtlRect(int u, int i)
+    {
+        RectangleF r = G1000.Controls[i].Box;
+        r.Offset(UX(u), UY(u));
+        r.Inflate(4, 4);
+        return ClientRect(r);
+    }
+    void Redraw(int u, int i) { if (u >= 0 && i >= 0) Invalidate(CtlRect(u, i)); }
+
+    // ---------------------------------------------------------------- the panel under the units
+    // a control's place in client pixels: its box, with the trim's state under it or an audio key's light over it
+    Rectangle LowRect(int i)
+    {
+        LCtl c = Lower.Controls[i];
+        RectangleF r = c.Box;
+        if (c.Is == LCtl.Kind.Trim) r = RectangleF.FromLTRB(r.Left, r.Top, r.Right, r.Bottom + 36);
+        else if (c.Is == LCtl.Kind.Key) r = RectangleF.FromLTRB(r.Left, r.Top - 7, r.Right, r.Bottom);
+        return LowRect(c.Half, r);
+    }
+    Rectangle LowRect(int h, RectangleF r)
+    {
+        r.Inflate(4, 4);
+        float s = LK(h);
+        return ClientRect(new RectangleF(LX(h) + r.X * s, LY(h) + r.Y * s, r.Width * s, r.Height * s));
+    }
+    void RedrawLower(int i) { if (i >= 0) Invalidate(LowRect(i)); }
+
+    // what has changed in the sim since it was last looked at is drawn again
+    void RedrawChanged()
+    {
+        for (int i = 0; i < Lower.Controls.Length; i++)
+        {
+            LCtl c = Lower.Controls[i];
+            if (c.Key == null) continue;
+            string now = Lower.Shows(c, Value(c.Key));
+            if (now == shown[i]) continue;
+            shown[i] = now;
+            RedrawLower(i);
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            string now = Lower.GaugeShows(i);
+            if (now == gauges[i]) continue;
+            gauges[i] = now;
+            Invalidate(LowRect(0, Lower.GaugeBox(i)));
+        }
+    }
+
+    // a value as the panel shows it: what was just asked for, until the sim has had time to say it back; else the sim's
+    double Value(string key)
+    {
+        if (key == null) return 0;
+        int at;
+        if (askedAt.TryGetValue(key, out at))
+        {
+            if ((downL >= 0 && Lower.Controls[downL].Key == key) || unchecked(Environment.TickCount - at) < 800) return asked[key];
+            askedAt.Remove(key);
+        }
+        // the intercom: with the pilot isolated (mode 0), the crew (1) or the copilot (2)
+        if (key == "ICS1") return Lower.N("ICSON") > 0.5 && Lower.N("ICSMODE") < 1.5 ? 1 : 0;
+        if (key == "ICS2") return Lower.N("ICSON") > 0.5 && Lower.N("ICSMODE") > 0.5 ? 1 : 0;
+        if (key != "MAG") return Lower.N(key);
+        bool l = Lower.N("MAGL") > 0.5, r = Lower.N("MAGR") > 0.5;
+        return l && r ? (Lower.N("STARTER") > 0.5 ? 4 : 3) : l ? 2 : r ? 1 : 0;
+    }
+
+    // sets control c: v as Value has it, sent as the input event wants it
+    void Ask(LCtl c, double v, double sent)
+    {
+        asked[c.Key] = v;
+        askedAt[c.Key] = Environment.TickCount;
+        Sim.AppSend("B:" + c.Event, sent);
+        RedrawLower(Array.IndexOf(Lower.Controls, c));
+    }
+    void AskPull(LCtl c, double pct)
+    {
+        pct = Math.Round(Math.Max(0, Math.Min(100, pct)), 1);
+        if (pct != Value(c.Key)) Ask(c, pct, pct / 100 * c.Max);
+    }
+    void AskFlaps(LCtl c, int i) { double v = Math.Round(i * 100 / 3.0, 1); if (Math.Abs(v - Value(c.Key)) > 1) Ask(c, v, Math.Round(i * 16384 / 3.0)); }
+    void AskTrim(LCtl c, double pct) { pct = Math.Round(Lower.ClampTrim(pct), 1); if (pct != Value(c.Key)) Ask(c, pct, Math.Round(pct / 100 * 16384)); }
+    void AskMag(LCtl c, int i) { if (i != (int)Value(c.Key)) Ask(c, i, i); }
+    void AskTank(LCtl c, int i) { if (i >= 0 && i != Lower.Tank(Value(c.Key))) Ask(c, i == 1 ? 1 : i == 0 ? 2 : 3, i); }
+    void AskStep(LCtl c, int n) { Ask(c, Math.Max(c.Lo, Math.Min(c.Hi, Value(c.Key) + n * c.Step)), Math.Max(c.Lo, Math.Min(c.Hi, Value(c.Key) + n * c.Step))); }
+
+    int LowerAt(Point p)
+    {
+        PointF l = Logical(p);
+        for (int i = 0; i < Lower.Controls.Length; i++)
+            if (Lower.Controls[i].Event != null && Lower.Controls[i].Box.Contains(InHalf(i, l))) return i;
+        return -1;
+    }
+    PointF InHalf(int i, PointF l) { int h = Lower.Controls[i].Half; return new PointF((l.X - LX(h)) / LK(h), (l.Y - LY(h)) / LK(h)); }
+
+    void SetHotLower(int i)
+    {
+        if (i == hotL) return;
+        RedrawLower(hotL); RedrawLower(i);
+        hotL = i;
+        wheel = 0;
+        Cursor = i >= 0 ? Cursors.Hand : Cursors.Default;
+    }
+
+    void PressLower(int i, Point p)
+    {
+        LCtl c = Lower.Controls[i];
+        PointF at = InHalf(i, Logical(p));
+        SetHotLower(i);
+        startV = Value(c.Key);
+        downL = i;
+        downAt = Logical(p);
+        dragged = 0;
+        wasDragged = false;
+        lost = 0;
+        Capture = true;
+        switch (c.Is)
+        {
+            case LCtl.Kind.Key:
+                if (c.Key == null) Sim.AppSend("B:" + c.Event, 1);
+                else { double to = c.Select || startV < 0.5 ? 1 : 0; Ask(c, to, to); }
+                break;
+            case LCtl.Kind.Toggle: case LCtl.Kind.Brake: case LCtl.Kind.PushPull: case LCtl.Kind.Backup:
+                Ask(c, startV > 0.5 ? 0 : 1, startV > 0.5 ? 0 : 1);
+                break;
+            case LCtl.Kind.Mag: case LCtl.Kind.Tank:
+                // a position is chosen at once; the handle waits for a drag
+                if (Lower.OnHandle(c, at)) { }
+                else if (c.Is == LCtl.Kind.Mag) AskMag(c, Lower.MagAt(at));
+                else AskTank(c, Lower.TankAt(at));
+                startAt = c.Is == LCtl.Kind.Mag ? (int)Value(c.Key) : Lower.Tank(Value(c.Key));
+                if (startAt < 0) startAt = 1;
+                break;
+            case LCtl.Kind.Flaps: AskFlaps(c, Lower.FlapAt(at)); break;
+        }
+        MoveButtons();
+        RedrawLower(i);
+    }
+
+    void DragLower(Point p)
+    {
+        LCtl c = Lower.Controls[downL];
+        PointF l = Logical(p);
+        float dx = l.X - downAt.X, dy = l.Y - downAt.Y;
+        if (Math.Abs(dx) + Math.Abs(dy) > 6) wasDragged = true;
+        if (c.Is == LCtl.Kind.Flaps) AskFlaps(c, Lower.FlapAt(InHalf(downL, l)));
+        else if (c.Is == LCtl.Kind.Baro)
+        {
+            int n = (int)(dx / StepPx);
+            if (n != dragged) { AskStep(c, Math.Max(-5, Math.Min(5, n - dragged))); dragged = n; }
+        }
+        else if (!wasDragged) return;
+        else if (c.Is == LCtl.Kind.Mag || c.Is == LCtl.Kind.Tank)
+        {
+            // left and right through the positions, back as well; START holds as long as the button is down
+            int to = startAt + (int)Math.Round(dx / TurnPx);
+            if (c.Is == LCtl.Kind.Mag) AskMag(c, Math.Max(0, Math.Min(4, to))); else AskTank(c, Math.Max(0, Math.Min(2, to)));
+        }
+        else if (c.Is == LCtl.Kind.Pull) AskPull(c, startV + (c.OutIsOn ? dy : -dy) / Lower.Travel() * 100);
+        else if (c.Is == LCtl.Kind.Trim) AskTrim(c, startV + dy / 8);     // the wheel down: nose up
+    }
+
+    void ReleaseLower()
+    {
+        if (downL < 0) return;
+        int i = downL;
+        LCtl c = Lower.Controls[i];
+        if (askedAt.ContainsKey(c.Key ?? "")) askedAt[c.Key] = Environment.TickCount;
+        downL = -1;
+        Capture = false;
+        if (c.Is == LCtl.Kind.Mag && Value(c.Key) > 3.5)    // START springs back to BOTH
+        {
+            Ask(c, 3, 3);
+            startUsed = true;
+            startEnd = startAgain = Environment.TickCount;
+        }
+        else if (c.Is == LCtl.Kind.Baro && !wasDragged) AskStep(c, InHalf(i, downAt).X < c.Box.X + c.Box.Width / 2 ? -1 : 1);
+        RedrawLower(i);
+    }
+
+    // the button in a lever's knob goes in while the lever is moved, and comes out after
+    void MoveButtons()
+    {
+        for (int i = 0; i < pressed.Length; i++)
+        {
+            if (!Lower.Controls[i].Button) continue;
+            bool moving = i == downL || i == wheeled && unchecked(Environment.TickCount - wheeledAt) < 350;
+            float to = moving ? Math.Min(1, pressed[i] + 0.35f) : Math.Max(0, pressed[i] - 0.35f);
+            if (to == pressed[i]) continue;
+            pressed[i] = to;
+            RedrawLower(i);
+        }
+    }
+
+    // The aircraft stops the starter on BOTH only if it already runs, so after a very short START the BOTH may have
+    // come too early: it is sent again while the starter still runs, for 3 s after the key was let go.
+    void StopStarter()
+    {
+        if (!startUsed || downL >= 0) return;
+        int now = Environment.TickCount;
+        if (unchecked(now - startEnd) > 3000) { startUsed = false; return; }
+        if (unchecked(now - startAgain) < 300 || Lower.N("STARTER") < 0.5 || Lower.N("MAGL") < 0.5 || Lower.N("MAGR") < 0.5) return;
+        startAgain = now;
+        Sim.AppSend("B:ENGINE_Magneto_1", 3);
+    }
+
+    void WheelLower(int i, int delta)
+    {
+        SetHotLower(i);
+        wheel += delta;
+        int n = wheel / 120;
+        wheel -= n * 120;
+        if (n == 0) return;
+        LCtl c = Lower.Controls[i];
+        double v = Value(c.Key);
+        switch (c.Is)
+        {
+            case LCtl.Kind.Pull:
+                AskPull(c, v + (c.OutIsOn ? -5 : 2) * n);        // up pushes in
+                wheeled = i;
+                wheeledAt = Environment.TickCount;
+                break;
+            case LCtl.Kind.Trim: AskTrim(c, v - n); break;                              // up: nose down
+            case LCtl.Kind.Flaps: AskFlaps(c, Math.Max(0, Math.Min(3, (int)Math.Round(v * 3 / 100) - n))); break;
+            case LCtl.Kind.Mag: if (v < 3.5) AskMag(c, Math.Max(0, Math.Min(3, (int)v + n))); break;    // not on to START
+            case LCtl.Kind.Tank: AskTank(c, Math.Max(0, Math.Min(2, Math.Max(0, Lower.Tank(v)) + n))); break;
+            case LCtl.Kind.Baro: AskStep(c, n); break;
+        }
+    }
+
+    // ---------------------------------------------------------------- the mouse
+    PointF Logical(Point c) { return new PointF((c.X - ox) / k, (c.Y - oy) / k); }
+
+    // the control under a point of the window, if any
+    bool At(Point c, out int u, out int i, out int part)
+    {
+        PointF l = Logical(c);
+        for (u = 0; u < 2; u++)
+        {
+            PointF p = new PointF(l.X - UX(u), l.Y - UY(u));
+            for (i = 0; i < G1000.Controls.Length; i++)
+            {
+                part = G1000.Controls[i].PartAt(p);
+                if (part > 0) return true;
+            }
+        }
+        u = i = -1;
+        part = 0;
+        return false;
+    }
+
+    void SetHot(int u, int i, int part)
+    {
+        if (u == hotU && i == hotC && part == hotPart) return;
+        Redraw(hotU, hotC);
+        hotU = u; hotC = i; hotPart = part;
+        Redraw(hotU, hotC);
+        wheel = 0;
+        Cursor = i >= 0 ? Cursors.Hand : Cursors.Default;
+    }
+
+    static void Send(string ev, int u, double v) { Sim.AppSend("B:" + G1000.Name(ev, u), v); }
+
+    // a ring of a knob turned by n steps, clockwise if positive
+    void Turn(int u, int i, int part, int n)
+    {
+        GCtl c = G1000.Controls[i];
+        bool inner = c.Is == GCtl.Kind.Knob && c.H > 0 && part == 2;
+        for (int j = Math.Abs(n); j > 0; j--) Send(inner ? c.Inner : c.Event, u, Math.Sign(n));
+        turned[u, i, inner ? 1 : 0] = (turned[u, i, inner ? 1 : 0] + n * 15 + 3600) % 360;
+        Redraw(u, i);
+    }
+
+    static void Pan(int u, int part)
+    {
+        if (part <= 4) Send("AS1000_{U}_Range_Pan_X", u, part == 4 ? 1 : -1);
+        else Send("AS1000_{U}_Range_Pan_Y", u, part == 5 ? 1 : -1);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        int u, i, part;
+        if (e.Button != MouseButtons.Left || downC >= 0 || downL >= 0 || !Ready) return;
+        if (!At(e.Location, out u, out i, out part))
+        {
+            int low = LowerAt(e.Location);
+            if (low >= 0) PressLower(low, e.Location);
+            return;
+        }
+        SetHot(u, i, part);
+        downU = u; downC = i; downPart = part;
+        downAt = Logical(e.Location);
+        dragged = 0;
+        wasDragged = false;
+        lost = 0;
+        Capture = true;
+        GCtl c = G1000.Controls[i];
+        if (c.Is == GCtl.Kind.Key || c.Is == GCtl.Kind.Held) Send(c.Event, u, 1);
+        else if (c.Is == GCtl.Kind.Toggle) Sim.AppSend("APT:" + c.State + ":" + G1000.Name(c.Event, u), 0);
+        else if (c.Is == GCtl.Kind.Stick && part > 2) { Pan(u, part); pan.Start(); }
+        Redraw(u, i);
+    }
+
+    protected override void MouseMoved(Point p, bool leftDown)
+    {
+        if (downL >= 0)
+        {
+            if (!leftDown) { ReleaseLower(); return; }
+            lost = 0;
+            DragLower(p);
+            return;
+        }
+        if (downC < 0)
+        {
+            int u, i, part;
+            At(p, out u, out i, out part);
+            if (!Ready) u = i = -1;
+            SetHot(u, i, i < 0 ? 0 : part);
+            SetHotLower(i < 0 && Ready ? LowerAt(p) : -1);
+            return;
+        }
+        if (!leftDown) { Release(false); return; }   // the release was missed
+        lost = 0;
+        GCtl c = G1000.Controls[downC];
+        PointF l = Logical(p);
+        if (c.Is != GCtl.Kind.Knob && !(c.Is == GCtl.Kind.Stick && downPart == 2)) return;
+        int n = (int)((l.X - downAt.X) / StepPx);
+        if (Math.Abs(l.X - downAt.X) + Math.Abs(l.Y - downAt.Y) > 6) wasDragged = true;
+        // a jump of the pointer turns it a few steps at most
+        if (n != dragged) { Turn(downU, downC, downPart, Math.Max(-5, Math.Min(5, n - dragged))); dragged = n; }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left) { Release(true); ReleaseLower(); }
+    }
+
+    // the control is let go; clicked: by the button (else the press was lost, and does nothing more)
+    void Release(bool clicked)
+    {
+        if (downC < 0) return;
+        int u = downU, i = downC, part = downPart;
+        downU = downC = -1;
+        pan.Stop();
+        Capture = false;
+        GCtl c = G1000.Controls[i];
+        if (c.Is == GCtl.Kind.Held) Send(c.Event, u, 0);   // always: a key of the sim must not stay down
+        else if (clicked && !wasDragged && (c.Is == GCtl.Kind.Knob || c.Is == GCtl.Kind.Stick && part == 2))
+        {
+            if (part == 2 && c.Push != null) Send(c.Push, u, 1);
+            else if (part == 1 || c.H <= 0) Turn(u, i, part, downAt.X - UX(u) < c.X ? -1 : 1);
+        }
+        Redraw(u, i);
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        int u, i, part;
+        if (downC >= 0 || downL >= 0 || !Ready) return;
+        if (!At(e.Location, out u, out i, out part))
+        {
+            int low = LowerAt(e.Location);
+            if (low >= 0) WheelLower(low, e.Delta);
+            return;
+        }
+        GCtl c = G1000.Controls[i];
+        if (c.Is != GCtl.Kind.Knob && c.Is != GCtl.Kind.Stick) return;
+        SetHot(u, i, part);
+        wheel += e.Delta;
+        int n = wheel / 120;
+        wheel -= n * 120;
+        if (n != 0) Turn(u, i, c.Is == GCtl.Kind.Stick ? 2 : part, n);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (downC < 0) SetHot(-1, -1, 0);
+        if (downL < 0) SetHotLower(-1);
+    }
+
+    // ---------------------------------------------------------------- settings
+    // until it has its own, the window opens where the A320's was
+    void LoadSettings()
+    {
+        Rectangle b = new Rectangle(100, 100, 1440, 850);
+        string at = Settings.Get(Keys_ + "bounds") ?? Settings.Get("bounds"), full = Settings.Get(Keys_ + "fullscreen") ?? Settings.Get("fullscreen");
+        if (at != null)
+        {
+            string[] n = at.Split(',');
+            int x, y, w, h;
+            if (n.Length == 4 && int.TryParse(n[0], out x) && int.TryParse(n[1], out y) && int.TryParse(n[2], out w) && int.TryParse(n[3], out h))
+            {
+                Rectangle r = new Rectangle(x, y, w, h);
+                if (OnScreen(r)) b = r;
+            }
+        }
+        Bounds = b;
+        normalBounds = b;
+        if (full == "1") Load += delegate { SetFullScreen(true); };
+    }
+
+    void SaveSettings()
+    {
+        Rectangle b = fullScreen ? normalBounds : (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        Settings.Set(Keys_ + "bounds", b.X + "," + b.Y + "," + b.Width + "," + b.Height, Keys_ + "fullscreen", fullScreen ? "1" : "0");
     }
 }

@@ -10,8 +10,8 @@ The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), th
 ## 한국어
 
 MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는 스위치·레버와 시뮬레이터 팝업 디스플레이를
-붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX) 하나가
-들어 있습니다.
+붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX)과
+C172(스카이호크 G1000)가 들어 있습니다.
 
 앱은 기체 선택 화면으로 시작합니다. 패널이 있는 기체마다 카드가 하나씩 있어서 나중에 기체를 더 넣을 수 있습니다.
 처음 실행할 때 이 화면이 나오고, 그 다음부터는 마지막으로 고른 기체를 바로 엽니다(`MSFS_PAP.ini`의 `aircraft=`).
@@ -65,10 +65,37 @@ MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조�
   조작할 때만 다시 그리고, 브레이크 압력처럼 늘 조금씩 흔들리는 값은 화면에서 1픽셀도 안 되는 변화를 무시합니다.
   아무것도 바뀌지 않으면 CPU를 거의 쓰지 않습니다.
 
+### C172 패널 (Skyhawk G1000)
+
+G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래로 놓입니다. 가운데 화면 자리가 팝업창 슬롯이고, 둘레의
+버튼과 노브는 조종석의 버튼과 같은 입력 이벤트를 보냅니다. 시뮬레이터에 따로 설치할 것은 없습니다.
+
+- 버튼: 클릭합니다. CLR(기본 지도)과 COM 전환 키(121.5)는 조종석처럼 2초 이상 누르고 있을 수도 있습니다.
+- 노브: 돌릴 링(바깥쪽 또는 안쪽) 위에서 마우스 휠을 돌리면 한 칸씩 돌아갑니다. 좌우로 끌어도 되고, 바깥쪽 링은
+  왼쪽·오른쪽 절반을 클릭해도 한 칸 돌아갑니다. 안쪽 노브를 클릭하면 누르기입니다(HDG는 노브 전체). ALT 노브는
+  바깥쪽이 1000 ft, 안쪽이 100 ft 단위이고 누르기는 없습니다. VOL 노브도 누르기가 없고 양쪽 절반 클릭으로 돌아갑니다.
+- RANGE: 휠로 확대·축소, 노브를 클릭하면 PAN, 둘레의 화살표로 지도를 옮깁니다(누르고 있으면 계속).
+- 디스플레이 바로 아래 한 줄은 오디오 패널입니다(세로로 긴 창에서는 두 줄). 버튼은 클릭하고, 켜진 버튼 위에는 조종석처럼 흰 삼각형이
+  표시됩니다. 오른쪽 노브는 조종사 음량(휠, 좌우로 끌기, 절반 클릭), 빨간 버튼은 DISPLAY BACKUP입니다. 이 기체의
+  시뮬레이터에 기능이 없는 COM3, COM3 MIC, COM 1/2, TEL, AUX는 흐리게 그림만 있습니다.
+- 그 아래에는 조종석의 스위치, 레버, 예비 계기가 있고 시뮬레이터의 상태를 그대로 보여 줍니다.
+  - 클릭: 조명, FUEL PUMP, PITOT HEAT, 주차 브레이크(손잡이가 세로면 SET, 가로면 RELEASED), FUEL SHUTOFF,
+    ALT STATIC AIR. MAGNETOS, FUEL SELECTOR, WING FLAPS는 원하는 위치를 클릭합니다(휠로도 한 칸씩).
+    MAGNETOS와 FUEL SELECTOR는 잡고 좌우로 끌어도 한 칸씩 바뀝니다.
+  - MAGNETOS의 START는 누르고 있는 동안만 시동기가 돌고, 놓으면 BOTH로 돌아갑니다.
+  - THROTTLE, MIXTURE, CABIN HT, CABIN AIR, 엘리베이터 트림 휠은 위아래로 끌거나 휠을 돌립니다. MIXTURE와 CABIN
+    손잡이의 가운데 버튼은 조종석처럼 레버를 움직이는 동안 들어갔다가 나옵니다.
+  - 속도계·자세계·고도계 왼쪽 아래의 노브는 각각 TAS 눈금, 기준 막대, 기압 설정입니다(휠, 좌우로 끌기, 절반 클릭).
+    자세계는 진공 압력이 낮으면 GYRO 깃발을 보여 줍니다.
+  - 플랩의 파란 삼각형은 플랩의 실제 위치입니다. CABIN PWR 12V는 시뮬레이터에 기능이 없어 그림만 있습니다.
+- 팝업창은 A320처럼 슬롯에 끌어다 놓습니다. 제목에 PFD / MFD가 있으면 알아서 자기 슬롯으로 갑니다.
+- 창의 위치와 전체 화면 여부는 `c172.`으로 시작하는 키로 따로 저장되고, 처음에는 A320 패널이 있던 자리에 열립니다.
+- G1000이 있는 기체를 찾기 전까지는 "WAITING FOR THE SKYHAWK G1000"을 보여 줍니다.
+
 ### 실행
 
-1. MSFS 2020에서 FlyByWire A32NX를 띄웁니다.
-2. `dist\MSFS_PAP\MSFS_PAP.exe`를 실행합니다(처음에는 A320을 고릅니다). 패널은 알아서 시뮬레이터에 연결되고
+1. MSFS 2020에서 패널이 있는 기체(FlyByWire A32NX 또는 스카이호크 G1000)를 띄웁니다.
+2. `dist\MSFS_PAP\MSFS_PAP.exe`를 실행합니다(처음에는 기체를 고릅니다). 패널은 알아서 시뮬레이터에 연결되고
    (시뮬레이터를 다시 시작해도 다시 연결), 그 전까지는 "WAITING FOR MSFS2020"을 보여 줍니다. exe 하나가 앱
    전체라서 어디에 복사해도 되고, 설정은 exe 옆 `MSFS_PAP.ini`에 저장합니다. SimConnect 라이브러리가 exe 안에
    들어 있어서, 실행할 때마다 그것을(`SimConnect.cfg`와 함께) `%LOCALAPPDATA%\MSFS_PAP\run-<프로세스 id>`에
@@ -90,7 +117,7 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 
 - `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
   부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
-  그림, 앱이 시작할 때 그림)
+  그림, 앱이 시작할 때 그림). 마지막 부분(skyhawk)이 C172 패널입니다
 - `MSFS_PAP.ico`: 앱 아이콘(exe와 창), 빌드할 때 exe에 들어감. `icon\MakeIcon.cs`가 그립니다
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
@@ -103,8 +130,8 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 ## English
 
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
-pop-out displays. Data comes straight from the sim over SimConnect. For now it has one aircraft, the A320
-(FlyByWire A32NX).
+pop-out displays. Data comes straight from the sim over SimConnect. For now it has two aircraft, the A320
+(FlyByWire A32NX) and the C172 (Skyhawk G1000).
 
 The app has an aircraft picker, a card per aircraft it has a panel for, so that more can be added later. It shows
 the first time, and after that the app opens the aircraft picked last at once (`aircraft=` in `MSFS_PAP.ini`).
@@ -162,10 +189,44 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   a value it shows changes (values that drift all the time, as brake pressures, are kept to under a pixel of what
   is drawn), or under the mouse. Nothing changing, it uses next to no CPU.
 
+### The C172 panel (Skyhawk G1000)
+
+Two G1000 units, PFD and MFD, side by side, or one above the other in a tall window. The screen of each is a slot for
+its pop-out; the keys and knobs round it send the same input events as the cockpit's. Nothing has to be installed in
+the sim.
+
+- Keys: a click. CLR (default map) and the COM transfer key (121.5) can also be held for 2 s, as in the cockpit.
+- Knobs: the mouse wheel over a ring, outer or inner, turns that ring one step a notch. So does dragging it left or
+  right, or a click on the left or right half of an outer ring. A click on the inner knob pushes it (HDG: anywhere on
+  the knob). ALT: the outer ring by 1000 ft, the inner by 100 ft, no push. VOL has no push either; a click on either
+  half turns it.
+- RANGE: the wheel zooms, a click on the knob is PAN, the arrows round it move the map (again while held).
+- The row right under the displays is the audio panel (two rows in a tall window). Its keys are clicked; one that is on has a white
+  triangle over it, as in the cockpit. The knob at the right is the pilot's volume (the wheel, dragging left or right,
+  or a click on either half) and the red button is DISPLAY BACKUP. COM3, COM3 MIC, COM 1/2, TEL and AUX have no
+  function in the sim's aircraft and are only drawn, dimmed.
+- Under it are the cockpit's switches, levers and standby instruments, showing what the sim says.
+  - A click: the lights, FUEL PUMP, PITOT HEAT, the parking brake (its handle stands upright when set and lies across
+    when released), FUEL SHUTOFF, ALT STATIC AIR. MAGNETOS, FUEL SELECTOR and WING FLAPS go to the position clicked, or a step a notch of
+    the wheel. MAGNETOS and FUEL SELECTOR can also be dragged left or right, position by position.
+  - START on the MAGNETOS runs the starter while it is held; let go, the key returns to BOTH.
+  - THROTTLE, MIXTURE, CABIN HT, CABIN AIR and the elevator trim wheel are dragged up and down, or turned with the
+    mouse wheel. The button in the knobs of the MIXTURE and the CABIN levers goes in while they are moved, as in the
+    cockpit.
+  - The knobs at the lower left of the airspeed indicator, attitude indicator and altimeter set the TAS scale, the
+    reference bars and the pressure (the wheel, dragging left or right, or a click on either half). The attitude
+    indicator shows a GYRO flag while the vacuum is low.
+  - The blue triangle by the flap lever is where the flaps are. CABIN PWR 12V has no function in the sim and is only
+    drawn.
+- Pop-outs are dropped onto the slots as on the A320; one whose title has PFD or MFD goes to its slot by itself.
+- The window's place and full screen are kept under keys of its own (`c172.`); the first time it opens where the
+  A320's panel was.
+- Until an aircraft with the G1000 is found it shows "WAITING FOR THE SKYHAWK G1000".
+
 ### Running
 
-1. Start MSFS 2020 with the FlyByWire A32NX.
-2. Run `dist\MSFS_PAP\MSFS_PAP.exe` (the first time, pick the A320). The panel connects by itself (again after the
+1. Start MSFS 2020 with an aircraft it has a panel for (the FlyByWire A32NX or the Skyhawk G1000).
+2. Run `dist\MSFS_PAP\MSFS_PAP.exe` (the first time, pick the aircraft). The panel connects by itself (again after the
    sim restarts) and shows "WAITING FOR MSFS2020" until then. The exe is the whole app and can be copied anywhere;
    it keeps its settings in `MSFS_PAP.ini` beside itself. It carries the SimConnect libraries: each run writes
    them (with its `SimConnect.cfg`) to `%LOCALAPPDATA%\MSFS_PAP\run-<process id>`, and a second, windowless
@@ -188,7 +249,8 @@ folder.
 
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out
-  windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts)
+  windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts); the
+  last section (skyhawk) is the C172's panel
 - `MSFS_PAP.ico`: the app's icon (the exe's and the windows'), embedded in the exe by the build; drawn by
   `icon\MakeIcon.cs`
 - `build.cmd`: the build
