@@ -120,8 +120,8 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
   레버를 따로 움직일 때는 나머지 레버가 IDLE이어야 리버스가 들어가고, 리버스 중에는 다른 레버를 올릴 수 없습니다.
 - 마우스 휠: A320의 추력 레버와 같습니다(CL까지 1도씩, 빠르게 2.5도씩, 그 위로 FLX/MCT, TOGA). 리버스는 휠로 넣을
   수 없고, 위로 돌리면 IDLE로 풀립니다.
-- 레버 양 끝의 빨간 버튼은 A/THR 해제(누르고 있는 동안), A/THR 램프는 FCU의 A/THR 키입니다.
-- ENG MASTER 1~4: 클릭하면 켜지고, 끄려면 더블 클릭합니다.
+- 레버 양 끝의 빨간 버튼은 A/THR 해제(누르고 있는 동안), ENG 버튼 왼쪽의 A/THR 램프는 FCU의 A/THR 키입니다.
+- ENG 1~4(ENG MASTER): ON / OFF를 보여 주는 버튼입니다. 클릭하면 켜지고, 끄려면 더블 클릭합니다.
 - 스피드 브레이크: 끌거나 휠을 돌립니다(휠은 1/4씩). RET에서 위로 올리거나 GND SPLRS ARMED를 클릭하면 ARMED가 되고,
   다시 내리거나 클릭하면 풀립니다.
 - 플랩: 끌거나 휠을 돌립니다(한 위치씩).
@@ -310,8 +310,9 @@ panel, ENG START and the parking brake on their right.
 - Reverse: the REV levers on levers 2 and 3, the engines with a reverser, dragged on below IDLE; engines 1 and 4 stay
   at IDLE. A lever moved alone goes into reverse only with the others at IDLE, and none goes forward meanwhile.
 - Mouse wheel: as the A320's thrust levers. It never sets reverse; turned up it takes it out, to IDLE.
-- The red buttons at the ends disconnect the A/THR while held; the A/THR lamp is the FCU's A/THR key.
-- ENG MASTER 1 .. 4: a click turns one on, a double click off.
+- The red buttons at the ends disconnect the A/THR while held; the A/THR lamp, left of
+  the ENG buttons, is the FCU's A/THR key.
+- ENG 1 .. 4 (ENG MASTER): buttons that show ON or OFF; a click turns one on, a double click off.
 - Speed brake: dragged, or a quarter a notch of the mouse wheel. Pulled up at RET, or with a click on GND SPLRS ARMED, it
   arms; moved down or clicked again it disarms.
 - Flaps: dragged, or a position a notch of the wheel.

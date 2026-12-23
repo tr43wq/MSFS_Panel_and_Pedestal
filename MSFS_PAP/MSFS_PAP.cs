@@ -7471,12 +7471,12 @@ static class A380
 {
     public const float W = 1920, H = 1080, DW = 480, DH = 640;      // the window; a display
     public static readonly string[] Displays = { "PFD", "ND", "E/WD", "SD" };
-    public static readonly RectangleF Plate = new RectangleF(554, 646, 456, 326), MasterPlate = new RectangleF(554, 978, 456, 96);
+    public static readonly RectangleF Plate = new RectangleF(554, 646, 456, 366), MasterPlate = new RectangleF(554, 1018, 456, 56);
     // what changes with the sim's values: all of it is drawn again then
     public static readonly RectangleF Live = new RectangleF(0, 644, 1920, 436);
 
     // the levers: centres, and y of an angle (0 IDLE, 25 CL, 35 FLX/MCT, 45 TOGA, -20 full reverse)
-    const float LX1 = 672, LDX = 92, IDLE_Y = 875, K = 3.8f, REV_K = 2.25f, HW = 44, HH = 18, REV_UP = 37, REV_H = 12;
+    const float LX1 = 672, LDX = 92, IDLE_Y = 906, K = 4.5f, REV_K = 2.65f, HW = 44, HH = 18, REV_UP = 37, REV_H = 12;
     public static float X(int e) { return LX1 + (e - 1) * LDX; }
     public static float Y(double tla) { tla = Math.Max(-20, Math.Min(45, tla)); return (float)(IDLE_Y - tla * (tla >= 0 ? K : REV_K)); }
     public static double Tla(float y) { return y <= IDLE_Y ? Math.Min(45, (IDLE_Y - y) / K) : Math.Max(-20, (IDLE_Y - y) / REV_K); }
@@ -7484,7 +7484,7 @@ static class A380
 
     // speed brake (centre x, y of RET, travel to FULL, how far up ARMED is), flaps (centre x, y of 0, a notch), the pitch
     // trim switch and the rudder trim knob (centres), the parking brake (its pivot)
-    public const float SBX = 508, SB_Y0 = 744, SB_LEN = 284, SB_ARM = 26, FLX = 1113, FL_Y0 = 716, FL_STEP = 78;
+    public const float SBX = 508, SB_Y0 = 744, SB_LEN = 272, SB_ARM = 26, FLX = 1113, FL_Y0 = 688, FL_STEP = 82;
     public const float PTX = 50, PTY = 992, RTX = 238, RTY = 990, PBX = 1826, PBY = 1010;
     static readonly RectangleF ArmedBox = new RectangleF(420, 653, 118, 36), ResetBox = new RectangleF(324, 936, 44, 44), RudBox = new RectangleF(294, 1008, 104, 40);
     public static int PitchDir, RudDir;  // the trims as they are held: -1 NOSE DN / NOSE L, 1 NOSE UP / NOSE R
@@ -7718,9 +7718,9 @@ static class A380
 
     public enum Part { None, Lever, Reverse, Disconnect, Sync, Athr, Master, SpeedBrake, Armed, Flaps, PitchTrim, RudderTrim, RudderReset, ParkBrake, ParkOff, ParkOn,
         Switch, Gear, Rto, AutoBrake, ASkid, EngStart, Ecam, Rmp }
-    static readonly RectangleF SyncLamp = new RectangleF(567, 1003, 50, 30), AthrLamp = new RectangleF(576, 656, 50, 30);
+    static readonly RectangleF AthrLamp = new RectangleF(560, 1024, 57, 44), SyncLamp = new RectangleF(621, 1024, 57, 44);
     static RectangleF Button(int e, double tla) { return new RectangleF(e == 1 ? X(1) - HW - 13 : X(4) + HW - 1, Y(tla) - 10, 14, 20); }
-    static RectangleF MasterBox(int e) { return new RectangleF(X(e) - 40, 982, 80, 72); }
+    static RectangleF MasterBox(int e) { return new RectangleF(684 + (e - 1) * 64, 1024, 60, 44); }
 
     public static double N(string key)
     {
@@ -7858,7 +7858,7 @@ static class A380
         SideBack(g);
         PlateBox(g, Plate);
         PlateBox(g, MasterPlate);
-        for (int e = 1; e <= 4; e++) Box(g, new RectangleF(X(e) - 9, 660, 18, 304), 6, Well, Edge, 1);
+        for (int e = 1; e <= 4; e++) Box(g, new RectangleF(X(e) - 9, 660, 18, 344), 6, Well, Edge, 1);
         {
             float x = X(1) - HW - 20, tx = x - 26;
             Line(g, Ink, 2, x, Y(45), x, Y(-20));
@@ -7870,14 +7870,6 @@ static class A380
             Text(g, "0", tx + 6, Y(0), 15, Ink);
             Text(g, "REV", tx, Y(-20), 13, Ink);
         }
-        for (int e = 1; e <= 4; e++)
-        {
-            RectangleF m = MasterBox(e);
-            Box(g, new RectangleF(X(e) - 24, m.Top + 2, 48, 68), 5, Well, Edge, 1.2f);
-            Text(g, "ON", X(e) - 38, m.Top + 18, 11, Ink);
-            Text(g, "OFF", X(e) - 38, m.Top + 54, 11, Ink);
-        }
-        Text(g, "ENG MASTER", (X(2) + X(3)) / 2, 1063, 13, Ink);
     }
 
     // a lever's scale at x, its ticks and labels on its left
@@ -7917,7 +7909,7 @@ static class A380
 
         Box(g, new RectangleF(FLX - 19, FL_Y0 - 24, 38, 4 * FL_STEP + 48), 10, Well, Edge, 1.2f);
         Scale(g, FLX - 44, FL_Y0, FL_STEP, new[] { "0", "1", "2", "3", "FULL" });
-        Text(g, "FLAPS", 1086, 670, 17, Ink);
+        Text(g, "FLAPS", 1086, 1058, 15, Ink);
 
         Text(g, "PARK BRK", 1766, 938, 15, Ink);
         using (Pen p = new Pen(Ink, 2)) g.DrawArc(p, PBX - 55, PBY - 55, 110, 110, -90, 90);
@@ -8155,7 +8147,7 @@ static class A380
     static void Lamp(Graphics g, RectangleF r, string s, bool on, bool hot)
     {
         Box(g, r, 5, Well, hot ? Cyan : Edge, hot ? 2 : 1.5f);
-        Text(g, s, r.X + r.Width / 2, r.Y + r.Height / 2, 16, on ? Green : Color.FromArgb(30, 74, 40));
+        Text(g, s, r.X + r.Width / 2, r.Y + r.Height / 2 + 1, 16, on ? Green : Color.FromArgb(30, 74, 40));
     }
 
     // what moves; hot / hotE: the control under the pointer or being operated
@@ -8199,11 +8191,10 @@ static class A380
         for (int e = 1; e <= 4; e++)
         {
             bool on = N("MASTER_" + e) > 0.5, h = hot == Part.Master && hotE == e;
-            RectangleF m = MasterBox(e), k = new RectangleF(X(e) - 22, on ? m.Top + 4 : m.Top + 30, 44, 38);
-            Box(g, new RectangleF(X(e) - 5, m.Top + 14, 10, 44), 3, Color.FromArgb(150, 112, 62), Color.FromArgb(70, 50, 26), 1);
-            Box(g, k, 4, Color.FromArgb(27, 29, 34), h ? Cyan : Color.FromArgb(78, 83, 92), h ? 2 : 1.2f);
-            Text(g, e.ToString(), X(e), k.Top + 14, 18, Ink);
-            Text(g, on ? "ON" : "OFF", X(e), k.Top + 29, 11, on ? Green : Dim);
+            RectangleF m = MasterBox(e);
+            Box(g, m, 5, on ? Color.FromArgb(18, 52, 26) : Well, h ? Cyan : Edge, h ? 2 : 1.5f);
+            Text(g, "ENG " + e, m.X + m.Width / 2, m.Y + 14, 14, Ink);
+            Text(g, on ? "ON" : "OFF", m.X + m.Width / 2, m.Y + 32, 17, on ? Green : Dim);
         }
     }
 }
