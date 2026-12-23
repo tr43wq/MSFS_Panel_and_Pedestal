@@ -116,7 +116,8 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 
 - 추력 레버 4개: 손잡이를 위아래로 끕니다. 1-4 램프가 켜져 있으면(처음 상태, 클릭하면 바뀜) 네 개가 함께 움직입니다.
   손잡이로는 IDLE까지만 내려갑니다.
-- 리버스: 리버서가 있는 엔진 2, 3의 레버 위에 있는 REV 레버를 잡고 IDLE 아래로 끕니다. 엔진 1, 4는 IDLE에 남습니다.
+- 리버스: 리버서가 있는 엔진 2, 3의 레버 위에 있는 REV 레버를 잡고 IDLE 아래로 끕니다. REV 레버는 CL로
+  올라가는 동안 손잡이 뒤로 들어갑니다. 엔진 1, 4는 IDLE에 남습니다.
   레버를 따로 움직일 때는 나머지 레버가 IDLE이어야 리버스가 들어가고, 리버스 중에는 다른 레버를 올릴 수 없습니다.
 - 마우스 휠: A320의 추력 레버와 같습니다(CL까지 1도씩, 빠르게 2.5도씩, 그 위로 FLX/MCT, TOGA). 리버스는 휠로 넣을
   수 없고, 위로 돌리면 IDLE로 풀립니다.
@@ -307,7 +308,8 @@ panel, ENG START and the parking brake on their right.
 
 - Thrust levers: dragged up and down by the handle, all four together while the 1-4 lamp is lit (as at start; a click
   toggles it). By the handle they stop at IDLE.
-- Reverse: the REV levers on levers 2 and 3, the engines with a reverser, dragged on below IDLE; engines 1 and 4 stay
+- Reverse: the REV levers on levers 2 and 3, the engines with a reverser, dragged on below IDLE (from
+  IDLE to CL they go in behind the handles); engines 1 and 4 stay
   at IDLE. A lever moved alone goes into reverse only with the others at IDLE, and none goes forward meanwhile.
 - Mouse wheel: as the A320's thrust levers. It never sets reverse; turned up it takes it out, to IDLE.
 - The red buttons at the ends disconnect the A/THR while held; the A/THR lamp, left of

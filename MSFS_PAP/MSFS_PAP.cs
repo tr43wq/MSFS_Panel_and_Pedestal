@@ -7476,11 +7476,14 @@ static class A380
     public static readonly RectangleF Live = new RectangleF(0, 644, 1920, 436);
 
     // the levers: centres, and y of an angle (0 IDLE, 25 CL, 35 FLX/MCT, 45 TOGA, -20 full reverse)
-    const float LX1 = 672, LDX = 92, IDLE_Y = 906, K = 4.5f, REV_K = 2.65f, HW = 44, HH = 18, REV_UP = 37, REV_H = 12;
+    const float LX1 = 672, LDX = 92, IDLE_Y = 947, K = 5.9f, REV_K = 1.85f, HW = 44, HH = 18, REV_UP = 37, REV_H = 12;
     public static float X(int e) { return LX1 + (e - 1) * LDX; }
     public static float Y(double tla) { tla = Math.Max(-20, Math.Min(45, tla)); return (float)(IDLE_Y - tla * (tla >= 0 ? K : REV_K)); }
     public static double Tla(float y) { return y <= IDLE_Y ? Math.Min(45, (IDLE_Y - y) / K) : Math.Max(-20, (IDLE_Y - y) / REV_K); }
     public static bool HasReverse(int e) { return e == 2 || e == 3; }
+    // how far a reverse lever stands above its handle: pulled in to it in reverse, and going in behind it from IDLE to CL,
+    // as it is of use at IDLE only: the levers can go up further then
+    static float RevUp(double tla) { return tla < -0.5 ? REV_UP - 8 : (float)(REV_UP * Math.Max(0, Math.Min(1, 1 - tla / 25))); }
 
     // speed brake (centre x, y of RET, travel to FULL, how far up ARMED is), flaps (centre x, y of 0, a notch), the pitch
     // trim switch and the rudder trim knob (centres), the parking brake (its pivot)
@@ -7738,7 +7741,7 @@ static class A380
             if (Math.Abs(p.X - X(e)) > HW) continue;
             float y = Y(Lever(e));
             if (Math.Abs(p.Y - y) <= HH + 2 || p.Y > y && p.Y < y + 46) return Part.Lever;
-            if (HasReverse(e) && p.Y > y - REV_UP - REV_H - 3 && p.Y < y) return Part.Reverse;
+            if (HasReverse(e) && p.Y > y - RevUp(Lever(e)) - REV_H - 3 && p.Y < y) return Part.Reverse;
         }
         for (e = 1; e <= 4; e++) if (MasterBox(e).Contains(p)) return Part.Master;
         e = 0;
@@ -8153,6 +8156,20 @@ static class A380
     // what moves; hot / hotE: the control under the pointer or being operated
     public static void Draw(Graphics g, bool sync, Part hot, int hotE, bool pressed)
     {
+        DrawSides(g, hot, pressed);
+        DrawPanels(g, hot, hotE, pressed);
+        DrawRmp(g, hot == Part.Rmp ? hotE : 0, pressed);
+        Lamp(g, SyncLamp, "1-4", sync, hot == Part.Sync);
+        Lamp(g, AthrLamp, "A/THR", N("ATHR_STATUS") > 0.5, hot == Part.Athr);
+        for (int e = 1; e <= 4; e++)
+        {
+            bool on = N("MASTER_" + e) > 0.5, h = hot == Part.Master && hotE == e;
+            RectangleF m = MasterBox(e);
+            Box(g, m, 5, on ? Color.FromArgb(18, 52, 26) : Well, h ? Cyan : Edge, h ? 2 : 1.5f);
+            Text(g, "ENG " + e, m.X + m.Width / 2, m.Y + 14, 14, Ink);
+            Text(g, on ? "ON" : "OFF", m.X + m.Width / 2, m.Y + 32, 17, on ? Green : Dim);
+        }
+        // the levers last: in reverse they reach over the ENG buttons
         for (int e = 1; e <= 4; e++)
         {
             double tla = Lever(e);
@@ -8161,7 +8178,7 @@ static class A380
             if (HasReverse(e))
             {
                 // the reverse lever: standing off the handle, pulled in to it in reverse
-                float ry = y - (rev ? REV_UP - 8 : REV_UP);
+                float ry = y - RevUp(tla);
                 Box(g, new RectangleF(x - 26, ry, 52, y - ry), 2, Color.FromArgb(20, 21, 25), Color.FromArgb(48, 51, 58), 1);
                 Cylinder(g, new RectangleF(x - 38, ry - REV_H, 76, 2 * REV_H), 6, hot == Part.Reverse && mine);
                 Text(g, "REV", x, ry + 1, 12, rev ? Amber : Dim);
@@ -8182,19 +8199,6 @@ static class A380
             }
             Cylinder(g, new RectangleF(x - HW, y - HH, 2 * HW, 2 * HH), 9, hot == Part.Lever && mine);
             Text(g, Detent(tla), x, y + 1, 17, rev ? Amber : Cyan);
-        }
-        DrawSides(g, hot, pressed);
-        DrawPanels(g, hot, hotE, pressed);
-        DrawRmp(g, hot == Part.Rmp ? hotE : 0, pressed);
-        Lamp(g, SyncLamp, "1-4", sync, hot == Part.Sync);
-        Lamp(g, AthrLamp, "A/THR", N("ATHR_STATUS") > 0.5, hot == Part.Athr);
-        for (int e = 1; e <= 4; e++)
-        {
-            bool on = N("MASTER_" + e) > 0.5, h = hot == Part.Master && hotE == e;
-            RectangleF m = MasterBox(e);
-            Box(g, m, 5, on ? Color.FromArgb(18, 52, 26) : Well, h ? Cyan : Edge, h ? 2 : 1.5f);
-            Text(g, "ENG " + e, m.X + m.Width / 2, m.Y + 14, 14, Ink);
-            Text(g, on ? "ON" : "OFF", m.X + m.Width / 2, m.Y + 32, 17, on ? Green : Dim);
         }
     }
 }
