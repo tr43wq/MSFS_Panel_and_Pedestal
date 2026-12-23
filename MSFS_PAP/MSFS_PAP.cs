@@ -879,6 +879,7 @@ class PanelForm : PanelWindow
                         else drawnFrom[s] = v;   // what it shows holds for these values too
                     }
                 if (Overhead.Waiting) InvalidatePart(STRIP);
+                if (Pedestal.Waiting) InvalidatePart(1);
             }
             touched = false;
         };
@@ -1349,12 +1350,15 @@ class PanelForm : PanelWindow
         }
     }
 
-    // the wheel over an overhead switch moves it one position
+    // the wheel over an overhead switch moves it one position; over the column's levers and dials see Pedestal.Wheel
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
+        if (!Feed.Connected || e.Delta == 0 || ctlPanel >= 0 || dragSec >= 0) return;
         PointF l = Logical(e.Location);
-        if (InStrip(l) && Feed.Connected && e.Delta != 0) Overhead.Wheel(StripLocal(l), e.Delta > 0, Feed.Values);
+        if (InStrip(l)) { Overhead.Wheel(StripLocal(l), e.Delta > 0, Feed.Values); return; }
+        int s = PanelAt(l);
+        if (s >= 0) Pedestal.Wheel(s, PanelLocal(l, s), e.Delta, Feed.Values);
     }
 
     // panel s's own coordinates (ped_base, where Pedestal's constants apply) of logical point l
@@ -2144,7 +2148,7 @@ static partial class Pedestal
         p.Img("flap_handle", OX + FL_X - 38, (float)(FL_Y0 - 16 + Clamp(Math.Round(p.N("FLAPS_HANDLE")), 0, 4) * FL_STEP), 76, 32);
         // rudder trim
         p.Text(p.S("RUD_TRIM_TEXT"), OX + RUD_X - 62, RUD_Y, 124, 48, 32, Lcd, 1);
-        p.ImgRot("rud_knob", OX + RK_X - RK_S / 2, RK_Y - RK_S / 2, RK_S, RK_S, rudDir * RK_TURN);
+        p.ImgRot("rud_knob", OX + RK_X - RK_S / 2, RK_Y - RK_S / 2, RK_S, RK_S, RudShown() * RK_TURN);
         // parking brake: needle at 0 deg = OFF, 90 deg = ON
         p.ImgRot("park_knob", OX + PB_X - PB_KNOB / 2, PB_Y - PB_KNOB / 2, PB_KNOB, PB_KNOB, p.B("PARK_BRK") ? 90 : 0);
         // TCAS TRAFFIC: the selector's pointer
@@ -2298,6 +2302,8 @@ static partial class Pedestal
 //   XPDR window     the transponder code, over the TRAFFIC selector; a click lets a squawk be typed as into
 //                   an RMP window (four digits 0 .. 7), and Enter sets it: XPNDR_SET with the code as BCO16
 //   A/THR lamp      A32NX.FCU_ATHR_PUSH, as the FCU's A/THR button; lit while A/THR is engaged (armed or active)
+//   mouse wheel     over the thrust levers, speed brake, flaps, both trims, ENG MODE, TRAFFIC and the RMP's STBY/CRS
+//                   window (see Pedestal.Wheel)
 // Positions are in ped_base units of the panel that was grabbed (the column's own coordinates).
 
 static partial class Pedestal
@@ -2412,6 +2418,7 @@ static partial class Pedestal
         Sim.AppTrace("down panel " + s + " at " + p.X + "," + p.Y + ": " + c);
         if (c == Ctl.None) return false;
         active = c;
+        wheelCtl = Ctl.None;
         downClicks = clicks;
         grabAt = p;
         startValues = v;
@@ -2471,25 +2478,14 @@ static partial class Pedestal
             case Ctl.ModeKnob:
             {
                 int m = (int)Clamp(Math.Round(Val(startValues, "ENG_MODE")) + Math.Round(dx / 40.0), 0, 2);
-                if (m != cmdInt)
-                {
-                    cmdInt = m;
-                    Sim.AppSend("L:XMLVAR_ENG_MODE_SEL", m);
-                    if (m == 0) Sim.AppSend("TURBINE_IGNITION_SWITCH_SET", 0);   // CRANK
-                    else { Sim.AppSend("TURBINE_IGNITION_SWITCH_SET1", m); Sim.AppSend("TURBINE_IGNITION_SWITCH_SET2", m); }
-                }
+                if (m != cmdInt) { cmdInt = m; EngMode(m); }
                 break;
             }
             case Ctl.TrimL: case Ctl.TrimR:
             {
                 // the scale turns with the pointer: one degree per TRIM_K down is one degree more nose up
-                double target = Clamp(Val(startValues, "TRIM_SCALE") + dy / TRIM_K, TRIM_DN, TRIM_UP);
-                double pct = TrimPercent(target);
-                if (double.IsNaN(cmdNum) || Math.Abs(pct - cmdNum) > 0.05)
-                {
-                    cmdNum = pct;
-                    Sim.AppSend("AXIS_ELEV_TRIM_SET", pct / 100 * 16383 * 2 - 16383);
-                }
+                double pct = TrimPercent(Clamp(Val(startValues, "TRIM_SCALE") + dy / TRIM_K, TRIM_DN, TRIM_UP));
+                if (double.IsNaN(cmdNum) || Math.Abs(pct - cmdNum) > 0.05) { cmdNum = pct; PitchTrim(pct); }
                 break;
             }
             case Ctl.RudKnob: RudTurn(dx < -12 ? -1 : dx > 12 ? 1 : rudStart); break;
@@ -2687,6 +2683,213 @@ static partial class Pedestal
         if (d == rudDir) return;
         rudDir = d;
         Sim.AppHold(d < 0 ? "RUDDER_TRIM_LEFT" : d > 0 ? "RUDDER_TRIM_RIGHT" : null);
+    }
+
+    static void EngMode(int m)
+    {
+        Sim.AppSend("L:XMLVAR_ENG_MODE_SEL", m);
+        if (m == 0) Sim.AppSend("TURBINE_IGNITION_SWITCH_SET", 0);   // CRANK
+        else { Sim.AppSend("TURBINE_IGNITION_SWITCH_SET1", m); Sim.AppSend("TURBINE_IGNITION_SWITCH_SET2", m); }
+    }
+    static void PitchTrim(double pct) { Sim.AppSend("AXIS_ELEV_TRIM_SET", pct / 100 * 16383 * 2 - 16383); }
+
+    // ---- the mouse wheel: a step a notch, a lever up or a dial clockwise when turned up (the pitch trim as its
+    // wheel's top goes: up is nose down). A lever takes it over its whole slot, since it moves away under the pointer.
+    // A step starts from what was last asked for while that is fresh (the sim's reading lags behind).
+    //   thrust          1 degree up to CL (2.5 when spun quickly), then FLX/MCT and TOGA; reverse only by dragging,
+    //                   but turned up out of it, to IDLE
+    //   speed brake     the marks RET, 1/4, 1/2, 3/4, FULL; up at RET arms, down when armed disarms
+    //   flaps, ENG MODE, TRAFFIC   a position
+    //   pitch trim      0.1 degree (0.5 when spun quickly)
+    //   rudder trim     its knob held that way for RUD_NOTCH ms
+    //   RMP STBY/CRS    left of the point MHz, right of it the next channel (25 kHz apart when spun quickly; VOR and
+    //                   ILS 50 kHz), each going round in its band; ADF 10 kHz and 1 kHz; a course 1 degree (10)
+    // The thrust levers stop at IDLE, CL and FLX/MCT, the speed brake at RET, until the wheel has rested WHEEL_REST ms,
+    // so that a fast spin does not run on into TOGA; levers and dials with few positions take one per WHEEL_GAP ms.
+    // Not by the wheel, where a stray notch would do harm: gear, parking brake, ENG MASTER, autobrake, A/SKID, the
+    // RMP's ACTIVE window, and XPDR (each notch would send a code in between, 7500, 7600 or 7700 among them).
+    const int WHEEL_KEEP = 1500, WHEEL_KEEP_TRIM = 3000, WHEEL_QUICK = 60, WHEEL_REST = 250, WHEEL_GAP = 150, RUD_NOTCH = 150;
+    const double SB_ARMED = -0.25;        // the armed stop above RET as a speed brake position
+    static Ctl wheelCtl = Ctl.None;       // what the last notch was for
+    static int wheelAcc;                  // movement short of a notch
+    static int wheelAt, wheelMoved;       // when the last notch came, and the last one that moved it
+    static int wheelStop;                 // stopped on the way up (1) or down (-1)
+    static double wheelVal = double.NaN;  // what was asked for last
+    static string wheelShows;             // what the RMP window showed then: its kind, or a course
+    static int rudWheel, rudWheelEnd;     // the rudder trim knob turned by the wheel, and until when
+
+    // the rudder trim knob is drawn turned by the wheel until rudWheelEnd: its panel is repainted meanwhile
+    public static bool Waiting { get { return rudWheel != 0; } }
+    static int RudShown()
+    {
+        if (rudWheel != 0 && unchecked(Environment.TickCount - rudWheelEnd) >= 0) rudWheel = 0;
+        return rudDir != 0 ? rudDir : rudWheel;
+    }
+
+    // what the wheel works at p on panel s
+    static Ctl WheelAt(int s, PointF p, Dictionary<string, object> v)
+    {
+        if (s == 0)
+        {
+            if (In(p, THR_LX - 60, ThrY(45) - 24, THR_LX + 60, THR_REV_Y + 24)) return Ctl.Thrust1;
+            if (In(p, THR_RX - 60, ThrY(45) - 24, THR_RX + 60, THR_REV_Y + 24)) return Ctl.Thrust2;
+        }
+        else if (s == 1)
+        {
+            if (In(p, SB_X - 44, SB_Y0 - 27, SB_X + 74, SB_Y0 + SB_LEN + 18)) return Ctl.SpeedBrake;
+            if (In(p, FL_X - 74, FL_Y0 - 27, FL_X + 40, FL_Y0 + 4 * FL_STEP + 18)) return Ctl.Flaps;
+        }
+        Ctl c = HitTest(s, p, v);
+        switch (c)
+        {
+            case Ctl.ModeKnob: case Ctl.TcasTraffic: case Ctl.RudKnob: case Ctl.ComStby: return c;
+            case Ctl.TrimL: case Ctl.TrimR: return Ctl.TrimL;
+            case Ctl.RudderTrim: return Ctl.RudKnob;
+        }
+        return Ctl.None;
+    }
+
+    // the wheel turned by delta (120 a notch, up above 0) at p on panel s
+    public static void Wheel(int s, PointF p, int delta, Dictionary<string, object> v)
+    {
+        Ctl c = active == Ctl.None ? WheelAt(s, p, v) : Ctl.None;
+        if (c == Ctl.None || c == Ctl.ComStby && ComEditing) return;
+        int now = Environment.TickCount;
+        if (c != wheelCtl) { wheelAcc = 0; wheelAt = wheelMoved = unchecked(now - 100000); }
+        if (c != wheelCtl || unchecked(now - wheelAt) > (c == Ctl.TrimL ? WHEEL_KEEP_TRIM : WHEEL_KEEP))
+        {
+            wheelCtl = c;
+            wheelVal = double.NaN;
+            wheelStop = 0;
+        }
+        if ((long)wheelAcc * delta < 0) wheelAcc = 0;   // turned back
+        wheelAcc += delta;
+        int n = wheelAcc / 120, d = Math.Sign(n);
+        wheelAcc -= n * 120;
+        for (n = Math.Abs(n); n > 0; n--)
+        {
+            int rest = unchecked(now - wheelAt);
+            wheelAt = now;
+            if (wheelStop == d && rest < WHEEL_REST) continue;
+            bool few = c == Ctl.SpeedBrake || c == Ctl.Flaps || c == Ctl.ModeKnob || c == Ctl.TcasTraffic;
+            if (few && unchecked(now - wheelMoved) < WHEEL_GAP) continue;
+            wheelStop = 0;
+            if (Notch(c, d, rest < WHEEL_QUICK, p, v)) wheelMoved = now;
+        }
+    }
+
+    // a notch up (d 1) or down (-1) on c: false when it is at its end
+    static bool Notch(Ctl c, int d, bool quick, PointF p, Dictionary<string, object> v)
+    {
+        bool fresh = double.IsNaN(wheelVal);
+        double from, to;
+        switch (c)
+        {
+            case Ctl.Thrust1: case Ctl.Thrust2:
+            {
+                int e = c == Ctl.Thrust1 ? 1 : 2;
+                from = fresh ? Val(v, "TLA_" + e) : wheelVal;
+                double step = quick ? 2.5 : 1;
+                if (d > 0) to = from < -0.5 ? 0 : from < 24.8 ? Math.Min(25, OnGrid(from, step, 1)) : from < 34.8 ? 35 : 45;
+                else to = from > 35.2 ? 35 : from > 25.2 ? 25 : from > 0.2 ? Math.Max(0, OnGrid(from, step, -1)) : from;
+                if (Math.Abs(to - from) < 0.2) return false;
+                if (fresh)
+                {
+                    revOn = Val(v, "TLA_1") < -0.5 || Val(v, "TLA_2") < -0.5;
+                    thr = ThrottleMap.Load();
+                }
+                cmdNum = double.NaN;
+                Thrust(syncOn ? 0 : e, to);
+                if (to == 0 || to == 25 || to == 35) wheelStop = d;
+                break;
+            }
+            case Ctl.TrimL:
+                from = fresh ? Val(v, "TRIM_SCALE") : wheelVal;
+                to = Clamp(OnGrid(from, quick ? 0.5 : 0.1, -d), TRIM_DN, TRIM_UP);
+                if (Math.Abs(to - from) < 0.01) return false;
+                PitchTrim(TrimPercent(to));
+                break;
+            case Ctl.RudKnob:
+                rudWheel = d;
+                rudWheelEnd = Sim.AppPulse(d < 0 ? "RUDDER_TRIM_LEFT" : "RUDDER_TRIM_RIGHT", RUD_NOTCH);
+                to = 0;
+                break;
+            case Ctl.ModeKnob: case Ctl.TcasTraffic:
+                from = Math.Round(fresh ? Val(v, c == Ctl.ModeKnob ? "ENG_MODE" : "TCAS_TFC") : wheelVal);
+                to = Clamp(from + d, 0, c == Ctl.ModeKnob ? 2 : TfcAngles.Length - 1);
+                if (to == from) return false;
+                if (c == Ctl.ModeKnob) EngMode((int)to); else Sim.AppSend(Sim.TcasTfcVar, to);
+                break;
+            case Ctl.Flaps:
+                from = Clamp(Math.Round(fresh ? Val(v, "FLAPS_HANDLE") : wheelVal), 0, 4);
+                to = Clamp(from - d, 0, 4);
+                if (to == from) return false;
+                Sim.AppSend(d > 0 ? "FLAPS_DECR" : "FLAPS_INCR", 0);
+                break;
+            case Ctl.SpeedBrake:
+            {
+                double h = Clamp(Val(v, "SPLR_HANDLE"), 0, 1);
+                from = !fresh ? wheelVal : Val(v, "SPLR_ARMED") > 0.5 && h < 0.05 ? SB_ARMED : h < 0.02 ? 0 : h;
+                to = Clamp(OnGrid(from, 0.25, -d), SB_ARMED, 1);
+                if (to == from) return false;
+                if (to < 0) { Sim.AppSend("SPOILERS_ARM_ON", 0); Sim.AppSend("SPOILERS_SET", 0); }
+                else if (from < 0) Sim.AppSend("SPOILERS_ARM_OFF", 0);
+                else Sim.AppSend("SPOILERS_SET", to * 16384);
+                if (to == 0) wheelStop = d;
+                break;
+            }
+            default: return Tune(p.X < RAD_STBY_X, d, quick, v);
+        }
+        wheelVal = to;
+        Sim.AppTrace("wheel " + c + " " + (d > 0 ? "up" : "down") + (quick ? " quick" : "") + " to " + to.ToString("0.##", CultureInfo.InvariantCulture));
+        return true;
+    }
+
+    // the next multiple of step above (d 1) or below (-1) x; one that x all but stands on is the one it leaves
+    static double OnGrid(double x, double step, int d)
+    {
+        return (d > 0 ? Math.Floor(x / step + 0.1) + 1 : Math.Ceiling(x / step - 0.1) - 1) * step;
+    }
+
+    // a notch on the RMP's STBY/CRS window: on its left half (MHz) or right half
+    static bool Tune(bool left, int d, bool quick, Dictionary<string, object> v)
+    {
+        int kind = (int)Math.Round(Val(v, "RMP_KIND"));
+        bool crs = (kind == 1 || kind == 2) && Val(v, "RMP_CRS") > 0.5;
+        string shows = kind + (crs ? "C" : "");
+        if (shows != wheelShows) { wheelShows = shows; wheelVal = double.NaN; }
+        object o;
+        string text = v != null && v.TryGetValue("RMP_STBY_TEXT", out o) ? o as string : null;
+        // the course in degrees, else the frequency in kHz; none yet (DATA) starts at the bottom of the band
+        double now = wheelVal;
+        bool none = double.IsNaN(now) && !double.TryParse(crs && text != null ? text.Replace("C-", "") : text, NumberStyles.Float, CultureInfo.InvariantCulture, out now);
+        if (crs)
+        {
+            if (none) return false;
+            wheelVal = ((Math.Round(now) + d * (quick ? 10 : 1)) % 360 + 360) % 360;
+            Sim.AppRmp("CRS", wheelVal);
+            return true;
+        }
+        if (kind == 5) now = none ? 190 : Clamp(now + d * (left ? 10 : 1), 190, 1750);
+        else
+        {
+            int lo = kind == 0 ? 118 : 108, hi = kind == 0 ? 136 : kind == 1 ? 117 : 111;
+            int khz = none ? lo * 1000 : (int)Math.Round(double.IsNaN(wheelVal) ? now * 1000 : now), mhz = khz / 1000, part = khz % 1000;
+            if (none) { }
+            else if (left) mhz = lo + (mhz - lo + d + (hi - lo + 1)) % (hi - lo + 1);
+            else if (kind != 0 || quick) part = ((int)Math.Round(OnGrid(part, kind != 0 ? 50 : 25, d)) + 1000) % 1000;
+            else
+            {
+                // the 25 kHz and 8.33 kHz channels' names: every 5 kHz but x20, x45, x70 and x95
+                part = (int)Math.Round(part / 5.0) * 5;
+                do part = (part + 5 * d + 1000) % 1000; while (part % 25 == 20);
+            }
+            now = mhz * 1000 + part;
+        }
+        if (now == wheelVal) return false;
+        wheelVal = now;
+        Sim.AppRmp("STBY", now * 1000);
+        return true;
     }
 
     static int PanelOf(Ctl c)
@@ -3982,7 +4185,7 @@ static class Sim
     // the connection is closed; nothing is left to be sent when it opens again
     internal static void AppEnd()
     {
-        held = null;
+        AppHold(null);
         if (sc != null)
         {
             SendCommands();
@@ -4050,7 +4253,19 @@ static class Sim
     static DateTime inputAsked, inputWaitSince;
 
     internal static void AppSend(string name, double data) { lock (commands) commands.Enqueue(new KeyValuePair<string, double>(name, data)); }
-    internal static void AppHold(string name) { held = name; }
+    internal static void AppHold(string name) { lock (commands) pulse = null; held = name; }
+    // held for ms more (a second at most in all, so that it ends soon after the wheel does); the other way at once
+    static string pulse;                  // under commands' lock, as pulseEnd (Environment.TickCount)
+    static int pulseEnd;
+    internal static int AppPulse(string name, int ms)
+    {
+        lock (commands)
+        {
+            int now = Environment.TickCount, left = pulse == name ? Math.Max(0, unchecked(pulseEnd - now)) : 0;
+            pulse = name;
+            return pulseEnd = unchecked(now + Math.Min(left + ms, 1000));
+        }
+    }
     // a note in the dry-run file (nothing without one)
     internal static void AppTrace(string what)
     {
@@ -4097,6 +4312,12 @@ static class Sim
             Command(c.Key, c.Value);
         }
         string h = held;
+        if (h == null)
+            lock (commands)
+            {
+                if (pulse != null && unchecked(pulseEnd - Environment.TickCount) <= 0) pulse = null;
+                h = pulse;
+            }
         if (h != null && (DateTime.Now - heldLast).TotalMilliseconds >= 25) { heldLast = DateTime.Now; Command(h, 0); }
         for (int i = ecpLater.Count - 1; i >= 0; i--)
             if (DateTime.Now >= ecpLater[i].Key) { string k = ecpLater[i].Value; ecpLater.RemoveAt(i); EcpOut(k, false); }

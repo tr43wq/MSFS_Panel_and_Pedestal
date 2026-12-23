@@ -43,6 +43,18 @@ C172(스카이호크 G1000)가 들어 있습니다.
   입력하고 Enter를 누르면 설정됩니다(8, 9는 받지 않고 빨간색으로 표시).
 - 러더 트림: 숫자 오른쪽의 노브는 누르고 있는 동안 NOSE L 또는 NOSE R로 돌리고(좌우로 끌거나 NOSE L / NOSE R
   위에서 마우스를 누르고 있기), 놓으면 제자리로 돌아옵니다. 숫자(버튼)를 클릭하면 트림이 0으로 돌아갑니다.
+- 마우스 휠: 조작부 위에서 휠을 돌리면 한 칸씩 움직입니다. 레버는 손잡이가 아니라 홈 어디에서나 됩니다. 위로
+  돌리면 레버는 위로, 다이얼은 시계 방향으로 갑니다.
+  - 추력 레버: 1도씩(빠르게 돌리면 2.5도씩) CL까지, 그 위로는 FLX/MCT, TOGA. CL과 FLX/MCT에 닿으면 휠을
+    잠깐 멈췄다가 다시 돌려야 넘어갑니다. 리버스는 끌어서만 넣고, 휠을 위로 돌리면 IDLE로 풀립니다.
+  - 스피드 브레이크: RET, 1/4, 1/2, 3/4, FULL. RET에서 잠깐 멈췄다가 위로 돌리면 ARMED, ARMED에서 아래로 돌리면
+    해제됩니다.
+  - 플랩, ENG MODE, TRAFFIC: 한 위치씩
+  - 피치 트림: 위로 돌리면 기수 내림 0.1도씩(빠르게 돌리면 0.5도씩). 러더 트림: 노브를 잠깐씩 돌립니다(위로
+    NOSE R, 아래로 NOSE L).
+  - RMP의 STBY/CRS 창: 점 왼쪽은 MHz, 오른쪽은 다음 채널(빠르게 돌리면 25 kHz씩), 코스는 1도씩(빠르게 10도씩)
+  - 랜딩 기어, 파킹 브레이크, ENG MASTER, 오토브레이크, A/SKID, ACTIVE 창, XPDR 창은 잘못 돌아가면 위험하므로
+    휠을 받지 않습니다.
 - 각 조작 방법과 보내는 명령은 `MSFS_PAP.cs`의 "controls" 부분에 있습니다. 패널은 왼쪽 위 모서리의 손잡이로
   옮깁니다(다른 자리로, 또는 창의 반대쪽으로).
 - 디스플레이 슬롯: 비어 있는 슬롯에 팝업창을 끌어다 놓으면 그 슬롯에 붙고(창틀 제거) 창을 따라 움직입니다.
@@ -167,6 +179,19 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   go; a click on the number (a button) sets the trim back to 0. How each control is worked and what it sends: the
   "controls" section of `MSFS_PAP.cs`. A panel is moved by the grip in its top-left corner (into another place, or
   to the other side of the window).
+- Mouse wheel: turned over a control it moves it a step a notch; a lever takes it anywhere over its slot, not only
+  on the handle. Up moves a lever up and a dial clockwise.
+  - Thrust levers: 1 degree (2.5 when spun quickly) up to CL, then FLX/MCT and TOGA. At CL and FLX/MCT the
+    wheel has to rest for a moment before it goes on. Reverse is only set by dragging; the wheel up takes it out, to
+    IDLE.
+  - Speed brake: RET, 1/4, 1/2, 3/4, FULL. Up at RET, after a moment's rest, arms; down when armed disarms.
+  - Flaps, ENG MODE, TRAFFIC: a position.
+  - Pitch trim: up is nose down, 0.1 degree (0.5 when spun quickly). Rudder trim: turns the knob for a moment (up
+    NOSE R, down NOSE L).
+  - The RMP's STBY/CRS window: MHz left of the point, the next channel right of it (25 kHz when spun quickly); a
+    course 1 degree (10 when spun quickly).
+  - Landing gear, parking brake, ENG MASTER, autobrake, A/SKID, the ACTIVE window and the XPDR window do not take the
+    wheel, since a stray notch there would do harm.
 - Display slots: a pop-out window dropped onto a free slot is snapped into it (frame removed) and follows the
   window; one whose title names its display (PFD / ND / EWD / SD) goes to its slot by itself. Dragging a
   snapped one away takes it out again.
