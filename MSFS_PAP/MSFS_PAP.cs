@@ -4723,7 +4723,7 @@ static class Sim
     // each as the cockpit's key reads it. The rest is what the switches, levers and standby instruments under the
     // units show (Lower), read the same way; the cabin heat and air levers are only known by their input events,
     // which are asked for twice a second.
-    internal const int G1000Count = 53;
+    internal const int G1000Count = 51;
     static readonly string[,] G1000Vars = {
         {"AP", "AUTOPILOT MASTER", "bool"}, {"FD", "AUTOPILOT FLIGHT DIRECTOR ACTIVE", "bool"}, {"HDG", "AUTOPILOT HEADING LOCK", "bool"},
         {"ALT", "AUTOPILOT ALTITUDE LOCK", "bool"}, {"NAV", "AUTOPILOT NAV1 LOCK", "bool"}, {"VNV", "L:XMLVAR_VNAVButtonValue", "bool"},
@@ -4736,7 +4736,7 @@ static class Sim
         {"THR", "GENERAL ENG THROTTLE LEVER POSITION:1", "percent"}, {"MIX", "GENERAL ENG MIXTURE LEVER POSITION:1", "percent"},
         {"FLAPS", "FLAPS HANDLE PERCENT", "percent"}, {"FLAPDEG", "TRAILING EDGE FLAPS LEFT ANGLE", "degrees"},
         {"TRIM", "ELEVATOR TRIM PCT", "percent"}, {"PARK", "BRAKE PARKING POSITION", "bool"},
-        {"TANK", "FUEL TANK SELECTOR:1", "enum"}, {"VALVE", "GENERAL ENG FUEL VALVE:1", "bool"}, {"ASTAT", "ALTERNATE STATIC SOURCE OPEN", "bool"},
+        {"ASTAT", "ALTERNATE STATIC SOURCE OPEN", "bool"},
         {"IAS", "AIRSPEED INDICATED", "knots"}, {"TASCAL", "AIRSPEED TRUE CALIBRATE", "degrees"},
         {"PITCH", "ATTITUDE INDICATOR PITCH DEGREES", "degrees"}, {"BANK", "ATTITUDE INDICATOR BANK DEGREES", "degrees"},
         {"BARS", "ATTITUDE BARS POSITION", "percent"}, {"SUCT", "SUCTION PRESSURE", "inhg"},
@@ -5828,8 +5828,8 @@ static partial class A320Art
 //           click on the left / right half of an outer ring. A click on the inner knob pushes it.
 //   RANGE   the wheel zooms, a click on the knob pushes it (PAN), the arrows round it pan (again while held)
 // Under the units is the audio panel, a row of keys, and under that are the cockpit's switches, levers and standby instruments (Lower): switches are clicked, levers
-// and the trim wheel dragged up and down or turned with the wheel, START is held; the magneto key and the
-// fuel selector can also be dragged left and right. The button in the
+// and the trim wheel dragged up and down or turned with the wheel, START is held; the magnetos' slider
+// can also be dragged left and right. The button in the
 // knobs of the mixture and the cabin levers is only seen to go in while they are moved, as in the cockpit.
 
 // a control of a G1000 unit, at x, y in the unit (its centre), and what it sends. {U} in an event's name stands for
@@ -6097,7 +6097,7 @@ static class G1000
 // a control of the panel under the G1000's units (Lower) or of the audio panel over it, in one of their parts
 sealed class LCtl
 {
-    public enum Kind { Toggle, Mag, Brake, Baro, Pull, Flaps, Trim, Tank, PushPull, Key, Backup, Dead }
+    public enum Kind { Toggle, Mag, Brake, Baro, Pull, Flaps, Trim, PushPull, Key, Backup, Dead }
     public Kind Is;
     public int Half;
     public RectangleF Box;               // where it takes the mouse
@@ -6113,7 +6113,7 @@ sealed class LCtl
 }
 
 // The panel under the units, as the cockpit has it there: light switches, magnetos, parking brake, the
-// standby instruments, fuel selector and shutoff; trim, throttle, mixture, flaps, alternate static air, cabin heat
+// standby instruments, alternate static air; trim, throttle, mixture, flaps, cabin heat
 // and air. Two parts, each Wide[part] x H, side by side under the units (or one above the other in the tall
 // arrangement, the first made smaller to fit).
 // Parts 2 and 3 are the audio panel, in one row between the units and the rest (two rows in the tall arrangement). As in the sim's
@@ -6124,10 +6124,9 @@ static class Lower
 {
     public const float H = 344, AudioH = 48;                    // of the panel, and of the audio panel over it
     public static readonly float[] Wide = { 1140, 780, 960, 960 };
-    const float GX = 519, GDX = 244, GY = 117;                // the instruments: first centre, spacing
-    const float GR = 84, GS = 1.274f;                         // their radius as they are drawn, and how much larger they are shown
-    const float SlideY = 294;                                 // the magnetos' and the fuel selector's sliders:
-    const float MX = 41, MStep = 51, TX = 728, TStep = 118;   // their first positions, and how far apart they are
+    const float GX = 519, GDX = 244, GY = 172;                // the instruments: first centre, spacing
+    const float GR = 84, GS = 1.356f;                         // their radius as they are drawn, and how much larger they are shown
+    const float SlideY = 294, MX = 35, MStep = 48;            // the magnetos' slider: its height, first position and spacing
     const float PullTop = 96, PullBottom = 266;               // a pull lever's knob at the ends of its travel
     const float FlapTop = 92, FlapStep = 57, FlapX = 526;
     const float TrimTop = 66, TrimBottom = 280;
@@ -6144,18 +6143,16 @@ static class Lower
         for (int i = 0; i < 8; i++)
             l.Add(new LCtl { Is = i == 7 ? LCtl.Kind.Dead : LCtl.Kind.Toggle, Box = i < 5 ? new RectangleF(12 + i * 74, 42, 72, 78) : new RectangleF(12 + (i - 5) * 96, 134, 92, 78),
                 Label = lights[i, 0], Key = lights[i, 1], Event = lights[i, 2], Face = i == 6 ? Color.FromArgb(40, 130, 60) : Color.FromArgb(222, 224, 226) });
-        l.Add(new LCtl { Is = LCtl.Kind.Mag, Box = new RectangleF(16, 258, 254, 74), Key = "MAG", Event = "ENGINE_Magneto_1" });
-        l.Add(new LCtl { Is = LCtl.Kind.Brake, Box = new RectangleF(316, 258, 140, 76), Key = "PARK", Event = "LANDING_GEAR_ParkingBrake" });
+        l.Add(new LCtl { Is = LCtl.Kind.Mag, Box = new RectangleF(12, 258, 242, 74), Key = "MAG", Event = "ENGINE_Magneto_1" });
+        l.Add(new LCtl { Is = LCtl.Kind.Brake, Box = new RectangleF(272, 258, 110, 76), Key = "PARK", Event = "LANDING_GEAR_ParkingBrake" });
         l.Add(Small(0, "TASCAL", "INSTRUMENT_Airspeed_Calibrator", 0.5, 0, 30));
         l.Add(Small(1, "BARS", "INSTRUMENT_Attitude_Indicator_Bars", 2, -100, 100));
         l.Add(Small(2, "BAROMB", "INSTRUMENT_Altimeter_2", 0.338639, 955, 1060));
-        l.Add(new LCtl { Is = LCtl.Kind.Tank, Box = new RectangleF(669, 258, 354, 74), Key = "TANK", Event = "FUEL_Selector_1" });
-        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(1024, 256, 76, 80), Key = "VALVE", Event = "FUEL_Cutoff_1", OutIsOn = false, Face = Red });
         l.Add(new LCtl { Is = LCtl.Kind.Trim, Half = 1, Box = new RectangleF(14, 52, 138, 246), Key = "TRIM", Event = "HANDLING_ElevatorTrim_Wheel" });
         l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(200, 52, 80, 278), Key = "THR", Event = "ENGINE_Throttle_1", Face = Color.FromArgb(46, 47, 50) });
         l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(328, 52, 80, 278), Key = "MIX", Event = "FUEL_Mixture_1", Button = true, Face = Red });
         l.Add(new LCtl { Is = LCtl.Kind.Flaps, Half = 1, Box = new RectangleF(428, 58, 138, 248), Key = "FLAPS", Event = "HANDLING_Flaps" });
-        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(531, 256, 76, 80), Key = "ASTAT", Event = "SAFETY_Alternate_Static_Air", OutIsOn = true, Face = Red });
+        l.Add(new LCtl { Is = LCtl.Kind.PushPull, Box = new RectangleF(304, 134, 80, 78), Key = "ASTAT", Event = "SAFETY_Alternate_Static_Air", OutIsOn = true, Face = Red });
         l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(586, 52, 84, 278), Key = "CABHT", Event = "PASSENGER_Cabin_Heat_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
         l.Add(new LCtl { Is = LCtl.Kind.Pull, Half = 1, Box = new RectangleF(682, 52, 84, 278), Key = "CABAIR", Event = "PASSENGER_Cabin_Air_1", Max = 100, OutIsOn = true, Button = true, Face = Color.FromArgb(46, 47, 50) });
         string[,] audio = { { "COM1\nMIC", "COM1T", "COM_1_Mic" }, { "COM1", "COM1R", "COM_1" }, { "COM2\nMIC", "COM2T", "COM_2_Mic" }, { "COM2", "COM2R", "COM_2" },
@@ -6175,7 +6172,7 @@ static class Lower
     }
     static LCtl Small(int gauge, string key, string ev, double step, double lo, double hi)
     {
-        return new LCtl { Is = LCtl.Kind.Baro, Box = new RectangleF(GX + gauge * GDX - 115, GY + 79, 30, 30), Key = key, Event = ev, Step = step, Lo = lo, Hi = hi };
+        return new LCtl { Is = LCtl.Kind.Baro, Box = new RectangleF(GX + gauge * GDX - 117, GY + 92, 30, 30), Key = key, Event = ev, Step = step, Lo = lo, Hi = hi };
     }
 
     // the instruments: where each is drawn, and what it shows (redrawn when that changes)
@@ -6193,17 +6190,15 @@ static class Lower
     // the travel of a pull lever's knob, and the height of its middle at v percent
     public static float Travel() { return PullBottom - PullTop; }
     const float ButtonPart = 0.62f;      // the button's radius, of the knob's
+    public static float SlideStep { get { return MStep; } }
     static float KnobR(LCtl c) { return c.OutIsOn ? 21 : 28; }
     static float PullY(LCtl c, double v)
     {
         float t = (float)(Math.Max(0, Math.Min(100, v)) / 100);
         return c.OutIsOn ? PullTop + t * (PullBottom - PullTop) : PullBottom - t * (PullBottom - PullTop);
     }
-    // the key position (0 OFF, 1 R, 2 L, 3 BOTH, 4 START) and the tank (0 left, 1 both, 2 right) nearest a point
+    // the key position (0 OFF, 1 R, 2 L, 3 BOTH, 4 START) nearest a point
     public static int MagAt(PointF p) { return Math.Max(0, Math.Min(4, (int)Math.Round((p.X - MX) / MStep))); }
-    public static int TankAt(PointF p) { return Math.Max(0, Math.Min(2, (int)Math.Round((p.X - TX) / TStep))); }
-    // how far apart the positions of such a slider are
-    public static float SlideStep(LCtl c) { return c.Is == LCtl.Kind.Mag ? MStep : TStep; }
     public static int FlapAt(PointF p) { return Math.Max(0, Math.Min(3, (int)Math.Round((p.Y - FlapTop) / FlapStep))); }
     public static double ClampTrim(double v) { return Math.Max(TrimMin, Math.Min(TrimMax, v)); }
 
@@ -6259,24 +6254,16 @@ static class Lower
         {
             Box(g, 8, 6, 380, 222, true);
             Label(g, "LIGHTS", 198, 22, 13);
-            Box(g, 8, 236, 270, 102, false);
-            Label(g, "MAGNETOS", 143, 249, 13);
+            Box(g, 8, 236, 250, 102, false);
+            Label(g, "MAGNETOS", 133, 249, 13);
             string[] mag = { "OFF", "R", "L", "BOTH", "START" };
             for (int i = 0; i < 5; i++) Label(g, mag[i], MX + i * MStep, 270, 12);
             Track(g, MX, MStep, 5);
-            Faint(g, "START: HOLD", MX + 4 * MStep - 8, 322, 10);
-            Box(g, 286, 236, 200, 102, false);
-            Label(g, "PARKING BRAKE", 386, 249, 13);
-            Box(g, 494, 236, 150, 102, false);
-            Label(g, "ALT STATIC AIR", 569, 249, 13); Faint(g, "PULL ON", 617, 281, 10);
-            Box(g, 396, 6, 736, 222, true);
+            Faint(g, "START: HOLD", MX + 4 * MStep - 10, 322, 10);
+            Box(g, 266, 236, 122, 102, false);
+            Label(g, "PARKING BRAKE", 327, 249, 12.5f);
+            Box(g, 396, 6, 736, 332, true);
             for (int i = 0; i < 3; i++) { GraphicsState st = Larger(g, GX + i * GDX); Dial(g, i); g.Restore(st); }
-            Box(g, 652, 236, 480, 102, false);
-            Label(g, "FUEL SELECTOR", TX + TStep, 249, 13);
-            string[] tank = { "LEFT", "BOTH", "RIGHT" };
-            Track(g, TX, TStep, 3);
-            for (int i = 0; i < 3; i++) { Label(g, tank[i], TX + i * TStep, 270, 13); Faint(g, i == 1 ? "ALL FLIGHT ATTITUDES" : "LEVEL FLIGHT ONLY", TX + i * TStep, 321, 9); }
-            Label(g, "FUEL SHUTOFF", 1062, 249, 13);
             return;
         }
         Box(g, 8, 6, 150, 332, false);
@@ -6401,12 +6388,15 @@ static class Lower
             case LCtl.Kind.Pull: Pull(g, c, x, v, hot, pressed); break;
             case LCtl.Kind.PushPull:
             {
-                bool outside = (v > 0.5) == c.OutIsOn;
-                float ky = y + 25 + (outside ? 20 : 0);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 18, y + 7, 36, 36);
-                using (Pen p = new Pen(Color.FromArgb(140, 144, 150), 8)) g.DrawLine(p, x, y + 25, x, ky);
-                Knob(g, x, ky, 16, c.Face, hot, -1);
-                G1000.Text(g, c.Key == "VALVE" ? (outside ? "OFF" : "OPEN") : outside ? "ON" : "OFF", x, y + 72, 12, outside ? Amber : c.Key == "VALVE" ? Green : G1000.Dim);
+                // among the light switches, its state beside it as theirs is; pulled out it is on
+                bool outside = v > 0.5;
+                float ky = y + 34 + (outside ? 22 : 0);
+                G1000.Text(g, "ALT STATIC AIR", x, y + 9, 11, G1000.Ink);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 15))) g.FillEllipse(b, x - 15, y + 19, 30, 30);
+                using (Pen p = new Pen(Color.FromArgb(150, 154, 160), 1.4f)) g.DrawEllipse(p, x - 15, y + 19, 30, 30);
+                using (Pen p = new Pen(Color.FromArgb(140, 144, 150), 7)) g.DrawLine(p, x, y + 34, x, ky);
+                Knob(g, x, ky, 13, c.Face, hot, -1);
+                G1000.Text(g, outside ? "ON" : "OFF", x + 27, y + 42, 10, outside ? Amber : G1000.Dim);
                 break;
             }
             case LCtl.Kind.Flaps:
@@ -6440,18 +6430,9 @@ static class Lower
                 G1000.Text(g, (v > 0.05 ? "UP " : v < -0.05 ? "DN " : "") + Math.Abs(v).ToString("0", CultureInfo.InvariantCulture) + " %", 83, 323, 12, G1000.Dim);
                 break;
             }
-            case LCtl.Kind.Tank:
-            {
-                int at = Tank(v);
-                if (at < 0) { G1000.Text(g, "OFF", TX + 1.5f * TStep, 270, 12, Amber); at = 1; }
-                Slider(g, TX + at * TStep, 30, Color.FromArgb(236, 238, 240), Color.FromArgb(120, 123, 128), edge);
-                break;
-            }
         }
     }
 
-    // the selector's position for the sim's FUEL TANK SELECTOR (1 all, 2 left, 3 right), -1 when it is off
-    public static int Tank(double v) { int t = (int)Math.Round(v); return t == 1 ? 1 : t == 2 ? 0 : t == 3 ? 2 : -1; }
 
     static Color Shade(Color c, float f)
     {
@@ -6662,7 +6643,7 @@ class SkyhawkForm : PanelWindow
     int hotL = -1, downL = -1;
     readonly float[] pressed = new float[Lower.Controls.Length];   // how far the button in a lever's knob is in, 0 to 1
     int wheeled = -1, wheeledAt;         // the lever last moved with the wheel, and when
-    int startAt;                         // the position the magnetos' or the fuel selector's slider was in when taken
+    int startAt;                         // the position the magnetos' slider was in when taken
     double startV;                       // a lever's value when it was taken
     bool startUsed;                      // the key was held at START, let go at startEnd; startAgain: when BOTH was last sent
     int startEnd, startAgain;
@@ -6951,7 +6932,6 @@ class SkyhawkForm : PanelWindow
     void AskFlaps(LCtl c, int i) { double v = Math.Round(i * 100 / 3.0, 1); if (Math.Abs(v - Value(c.Key)) > 1) Ask(c, v, Math.Round(i * 16384 / 3.0)); }
     void AskTrim(LCtl c, double pct) { pct = Math.Round(Lower.ClampTrim(pct), 1); if (pct != Value(c.Key)) Ask(c, pct, Math.Round(pct / 100 * 16384)); }
     void AskMag(LCtl c, int i) { if (i != (int)Value(c.Key)) Ask(c, i, i); }
-    void AskTank(LCtl c, int i) { if (i >= 0 && i != Lower.Tank(Value(c.Key))) Ask(c, i == 1 ? 1 : i == 0 ? 2 : 3, i); }
     void AskStep(LCtl c, int n) { Ask(c, Math.Max(c.Lo, Math.Min(c.Hi, Value(c.Key) + n * c.Step)), Math.Max(c.Lo, Math.Min(c.Hi, Value(c.Key) + n * c.Step))); }
 
     int LowerAt(Point p)
@@ -6993,11 +6973,9 @@ class SkyhawkForm : PanelWindow
             case LCtl.Kind.Toggle: case LCtl.Kind.Brake: case LCtl.Kind.PushPull: case LCtl.Kind.Backup:
                 Ask(c, startV > 0.5 ? 0 : 1, startV > 0.5 ? 0 : 1);
                 break;
-            case LCtl.Kind.Mag: case LCtl.Kind.Tank:
-                if (c.Is == LCtl.Kind.Mag) AskMag(c, Lower.MagAt(at));
-                else AskTank(c, Lower.TankAt(at));
-                startAt = c.Is == LCtl.Kind.Mag ? (int)Value(c.Key) : Lower.Tank(Value(c.Key));
-                if (startAt < 0) startAt = 1;
+            case LCtl.Kind.Mag:
+                AskMag(c, Lower.MagAt(at));
+                startAt = (int)Value(c.Key);
                 break;
             case LCtl.Kind.Flaps: AskFlaps(c, Lower.FlapAt(at)); break;
         }
@@ -7018,11 +6996,11 @@ class SkyhawkForm : PanelWindow
             if (n != dragged) { AskStep(c, Math.Max(-5, Math.Min(5, n - dragged))); dragged = n; }
         }
         else if (!wasDragged) return;
-        else if (c.Is == LCtl.Kind.Mag || c.Is == LCtl.Kind.Tank)
+        else if (c.Is == LCtl.Kind.Mag)
         {
             // left and right through the positions, back as well; START holds as long as the button is down
-            int to = startAt + (int)Math.Round(dx / LK(c.Half) / Lower.SlideStep(c));
-            if (c.Is == LCtl.Kind.Mag) AskMag(c, Math.Max(0, Math.Min(4, to))); else AskTank(c, Math.Max(0, Math.Min(2, to)));
+            int to = startAt + (int)Math.Round(dx / LK(c.Half) / Lower.SlideStep);
+            AskMag(c, Math.Max(0, Math.Min(4, to)));
         }
         else if (c.Is == LCtl.Kind.Pull) AskPull(c, startV + (c.OutIsOn ? dy : -dy) / Lower.Travel() * 100);
         else if (c.Is == LCtl.Kind.Trim)
@@ -7097,7 +7075,6 @@ class SkyhawkForm : PanelWindow
             case LCtl.Kind.Trim: AskTrim(c, v - n); break;                              // up: nose down
             case LCtl.Kind.Flaps: AskFlaps(c, Math.Max(0, Math.Min(3, (int)Math.Round(v * 3 / 100) - n))); break;
             case LCtl.Kind.Mag: if (v < 3.5) AskMag(c, Math.Max(0, Math.Min(3, (int)v + n))); break;    // not on to START
-            case LCtl.Kind.Tank: AskTank(c, Math.Max(0, Math.Min(2, Math.Max(0, Lower.Tank(v)) + n))); break;
             case LCtl.Kind.Baro: AskStep(c, n); break;
         }
     }

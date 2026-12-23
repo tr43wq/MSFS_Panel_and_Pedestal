@@ -93,9 +93,9 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
   표시됩니다. 오른쪽 노브는 조종사 음량(휠, 좌우로 끌기, 절반 클릭), 빨간 버튼은 DISPLAY BACKUP입니다. 이 기체의
   시뮬레이터에 기능이 없는 COM3, COM3 MIC, COM 1/2, TEL, AUX는 흐리게 그림만 있습니다.
 - 그 아래에는 조종석의 스위치, 레버, 예비 계기가 있고 시뮬레이터의 상태를 그대로 보여 줍니다.
-  - 클릭: 조명, FUEL PUMP, PITOT HEAT, 주차 브레이크(손잡이가 세로면 SET, 가로면 RELEASED), FUEL SHUTOFF,
-    ALT STATIC AIR. MAGNETOS, FUEL SELECTOR, WING FLAPS는 원하는 위치를 클릭합니다(휠로도 한 칸씩).
-    MAGNETOS와 FUEL SELECTOR는 가로 슬라이더라 손잡이를 좌우로 끌어도 됩니다.
+  - 클릭: 조명, FUEL PUMP, PITOT HEAT, 주차 브레이크(손잡이가 세로면 SET, 가로면 RELEASED),
+    ALT STATIC AIR. MAGNETOS, WING FLAPS는 원하는 위치를 클릭합니다(휠로도 한 칸씩).
+    MAGNETOS는 가로 슬라이더라 손잡이를 좌우로 끌어도 됩니다.
   - MAGNETOS의 START는 누르고 있는 동안만 시동기가 돌고, 놓으면 BOTH로 돌아갑니다.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR, 엘리베이터 트림 휠은 위아래로 끌거나 휠을 돌립니다. MIXTURE와 CABIN
     손잡이의 가운데 버튼은 조종석처럼 레버를 움직이는 동안 들어갔다가 나옵니다. 트림 휠은 끌어서 쥐고 있는 동안
@@ -237,8 +237,8 @@ the sim.
   function in the sim's aircraft and are only drawn, dimmed.
 - Under it are the cockpit's switches, levers and standby instruments, showing what the sim says.
   - A click: the lights, FUEL PUMP, PITOT HEAT, the parking brake (its handle stands upright when set and lies across
-    when released), FUEL SHUTOFF, ALT STATIC AIR. MAGNETOS, FUEL SELECTOR and WING FLAPS go to the position clicked, or a step a notch of
-    the wheel. MAGNETOS and FUEL SELECTOR are sliders and can also be dragged left or right.
+    when released), ALT STATIC AIR. MAGNETOS and WING FLAPS go to the position clicked, or a step a notch of
+    the wheel. MAGNETOS is a slider and can also be dragged left or right.
   - START on the MAGNETOS runs the starter while it is held; let go, the key returns to BOTH.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR and the elevator trim wheel are dragged up and down, or turned with the
     mouse wheel. The button in the knobs of the MIXTURE and the CABIN levers goes in while they are moved, as in the
