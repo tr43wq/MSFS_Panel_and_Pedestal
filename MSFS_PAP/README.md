@@ -10,8 +10,8 @@ The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), th
 ## 한국어
 
 MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는 스위치·레버와 시뮬레이터 팝업 디스플레이를
-붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX)과
-C172(스카이호크 G1000)가 들어 있습니다.
+붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX),
+C172(스카이호크 G1000), A380(FlyByWire A380X)이 들어 있습니다.
 
 앱은 기체 선택 화면으로 시작합니다. 패널이 있는 기체마다 카드가 하나씩 있어서 나중에 기체를 더 넣을 수 있습니다.
 처음 실행할 때 이 화면이 나오고, 그 다음부터는 마지막으로 고른 기체를 바로 엽니다(`MSFS_PAP.ini`의 `aircraft=`).
@@ -108,9 +108,53 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 - 맨 위의 장식 판은 전체 화면에서 창 단추(기체 선택, 창 모드, 닫기)가 나타나는 자리라서 그 아래의 노브를 가리지 않습니다.
 - G1000이 있는 기체를 찾기 전까지는 "WAITING FOR THE SKYHAWK G1000"을 보여 줍니다.
 
+### A380 패널 (FlyByWire A380X)
+
+위쪽에 세로로 긴(3:4) 디스플레이 슬롯 4개(PFD, ND, E/WD, SD)가 나란히 있고, 그 아래 가운데에 스로틀이 있습니다. 스로틀
+왼쪽에는 오버헤드 스위치와 트림, 스피드 브레이크가, 오른쪽에는 플랩과 ECAM 키, RMP, 랜딩 기어 패널, ENG START,
+파킹 브레이크가 있습니다.
+
+- 추력 레버 4개: 손잡이를 위아래로 끕니다. 1-4 램프가 켜져 있으면(처음 상태, 클릭하면 바뀜) 네 개가 함께 움직입니다.
+  손잡이로는 IDLE까지만 내려갑니다.
+- 리버스: 리버서가 있는 엔진 2, 3의 레버 위에 있는 REV 레버를 잡고 IDLE 아래로 끕니다. 엔진 1, 4는 IDLE에 남습니다.
+  레버를 따로 움직일 때는 나머지 레버가 IDLE이어야 리버스가 들어가고, 리버스 중에는 다른 레버를 올릴 수 없습니다.
+- 마우스 휠: A320의 추력 레버와 같습니다(CL까지 1도씩, 빠르게 2.5도씩, 그 위로 FLX/MCT, TOGA). 리버스는 휠로 넣을
+  수 없고, 위로 돌리면 IDLE로 풀립니다.
+- 레버 양 끝의 빨간 버튼은 A/THR 해제(누르고 있는 동안), A/THR 램프는 FCU의 A/THR 키입니다.
+- ENG MASTER 1~4: 클릭하면 켜지고, 끄려면 더블 클릭합니다.
+- 스피드 브레이크: 끌거나 휠을 돌립니다(휠은 1/4씩). RET에서 위로 올리거나 GND SPLRS ARMED를 클릭하면 ARMED가 되고,
+  다시 내리거나 클릭하면 풀립니다.
+- 플랩: 끌거나 휠을 돌립니다(한 위치씩).
+- 피치 트림: A380은 휠이 아니라 스위치입니다. 위쪽 절반을 누르고 있으면 NOSE DN, 아래쪽 절반은 NOSE UP으로 움직이고,
+  휠은 잠깐씩 움직입니다. 옆의 숫자는 수평안정판 각도입니다(조종석 패널에는 없는 표시).
+- 러더 트림: 노브의 왼쪽·오른쪽 절반을 누르고 있으면 NOSE L / NOSE R로 움직이고, RESET은 0으로 되돌립니다. 숫자는
+  조종석 표시창과 같습니다.
+- 파킹 브레이크: 손잡이를 오른쪽(ON)이나 왼쪽(OFF)으로 끌거나 ON / OFF 글자를 클릭합니다. 휠은 받지 않습니다.
+- 오버헤드 스위치: A320 띠에 있는 등과 표시만 있습니다. 위아래로 끌거나 휠을 돌립니다(한 위치씩). A380X의 스위치에
+  맞춰 NAV와 LOGO가 나뉘고, LAND는 하나이며(RETRACT 없음), SEAT BELTS에 AUTO가 있습니다.
+- ECAM 키: 페이지 키는 SD에 그 페이지를 띄우고, 떠 있는 페이지의 키를 다시 누르면 자동 선택으로 돌아갑니다(초록 줄이
+  켜진 키가 띄운 페이지). STS는 STATUS가 여러 쪽이면 다음 쪽으로 넘기고, MORE는 STATUS에 더 볼 내용이 있을 때만
+  동작합니다. ALL은 누르고 있는 동안 페이지를 차례로 넘기고, CLEAR는 지울 경고가 있으면 켜집니다. EMER CANC는 지금의
+  A380X에 읽는 곳이 없어 눌러도 아무 일이 없습니다.
+- RMP: VHF 1~3과 스쿼크만 있는 축소판입니다. STBY 창이나 SQWK 창을 클릭하고 키보드로 입력한 뒤 Enter로
+  넣습니다. Backspace는 한 자리를 지우고, Esc나 다른 곳 클릭은 입력을 취소합니다. 맨 앞의 1은 생략할 수 있어 215는
+  121.500이 되고, 넣을 수 없는 값은 주황색으로 남습니다. 화살표 키는 ACTIVE와 STBY를 맞바꿉니다. STBY 창의 왼쪽 절반에서
+  휠을 돌리면 MHz, 오른쪽 절반에서는 kHz가 바뀝니다. VHF1~3 키는 송신 선택(초록 줄이 켜짐)이고, IDENT는 트랜스폰더 IDENT입니다.
+  SQWK 아래의 STBY는 트랜스폰더가 대기 중이라는 뜻입니다. RMP 1이 꺼져 있으면 RMP 1 OFF가 나오고 동작하지 않습니다.
+- 랜딩 기어 레버: 위아래로 끕니다(실수 방지를 위해 클릭과 휠은 받지 않습니다). 표시등은 노즈 기어 하나와 왼쪽 둘, 오른쪽
+  둘이며, A380X가 같은 쪽 두 기어를 하나로 알려 주어 같은 쪽 둘은 함께 켜집니다.
+- AUTO BRK: RTO ARM은 클릭하고, 선택 노브는 위치 이름을 클릭하거나 좌우로 끌거나 휠을 돌립니다.
+- A-SKID: 위(ON)나 아래(OFF)로 끕니다.
+- BRK 압력계: 조종석 계기와 같은 값(어큐뮬레이터 4000 psi, 좌우 브레이크 3000 psi까지)을 가리킵니다.
+- ENG START: CRANK / NORM / IGN START. 선택 노브와 같은 방법으로 돌립니다.
+- 팝업창은 제목(A380X_PFD_1, WASMINSTRUMENT(ND), A380X_EWD, SD)을 보고 알아서 자기 슬롯으로 갑니다. A380X의 MFD는
+  좌우 두 대가 가로로 긴 창 하나로 나오기 때문에 슬롯이 없습니다.
+- 창의 위치와 전체 화면 여부는 `a380.`으로 시작하는 키로 따로 저장됩니다. 엔진이 4개인 기체를 찾기 전까지는
+  "WAITING FOR THE A380X"를 보여 줍니다.
+
 ### 실행
 
-1. MSFS 2020에서 패널이 있는 기체(FlyByWire A32NX 또는 스카이호크 G1000)를 띄웁니다.
+1. MSFS 2020에서 패널이 있는 기체(FlyByWire A32NX, 스카이호크 G1000, FlyByWire A380X)를 띄웁니다.
 2. `dist\MSFS_PAP\MSFS_PAP.exe`를 실행합니다(처음에는 기체를 고릅니다). 패널은 알아서 시뮬레이터에 연결되고
    (시뮬레이터를 다시 시작해도 다시 연결), 그 전까지는 "WAITING FOR MSFS2020"을 보여 줍니다. exe 하나가 앱
    전체라서 어디에 복사해도 되고, 설정은 exe 옆 `MSFS_PAP.ini`에 저장합니다. SimConnect 라이브러리가 exe 안에
@@ -133,7 +177,7 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 
 - `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
   부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
-  그림, 앱이 시작할 때 그림). 마지막 부분(skyhawk)이 C172 패널입니다
+  그림, 앱이 시작할 때 그림). 마지막 두 부분(skyhawk, a380)이 C172 패널과 A380 패널입니다
 - `MSFS_PAP.ico`: 앱 아이콘(exe와 창), 빌드할 때 exe에 들어감. `icon\MakeIcon.cs`가 그립니다
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
@@ -146,8 +190,8 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 ## English
 
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
-pop-out displays. Data comes straight from the sim over SimConnect. For now it has two aircraft, the A320
-(FlyByWire A32NX) and the C172 (Skyhawk G1000).
+pop-out displays. Data comes straight from the sim over SimConnect. For now it has three aircraft, the A320
+(FlyByWire A32NX), the C172 (Skyhawk G1000) and the A380 (FlyByWire A380X).
 
 The app has an aircraft picker, a card per aircraft it has a panel for, so that more can be added later. It shows
 the first time, and after that the app opens the aircraft picked last at once (`aircraft=` in `MSFS_PAP.ini`).
@@ -255,9 +299,53 @@ the sim.
   that they do not cover the knobs under it.
 - Until an aircraft with the G1000 is found it shows "WAITING FOR THE SKYHAWK G1000".
 
+### The A380 panel (FlyByWire A380X)
+
+Four upright (3:4) display slots, PFD, ND, E/WD and SD, in a row, and the thrust levers under them in the middle, with
+the overhead switches, the trims and the speed brake on their left and the flaps, the ECAM keys, the RMP, the landing gear
+panel, ENG START and the parking brake on their right.
+
+- Thrust levers: dragged up and down by the handle, all four together while the 1-4 lamp is lit (as at start; a click
+  toggles it). By the handle they stop at IDLE.
+- Reverse: the REV levers on levers 2 and 3, the engines with a reverser, dragged on below IDLE; engines 1 and 4 stay
+  at IDLE. A lever moved alone goes into reverse only with the others at IDLE, and none goes forward meanwhile.
+- Mouse wheel: as the A320's thrust levers. It never sets reverse; turned up it takes it out, to IDLE.
+- The red buttons at the ends disconnect the A/THR while held; the A/THR lamp is the FCU's A/THR key.
+- ENG MASTER 1 .. 4: a click turns one on, a double click off.
+- Speed brake: dragged, or a quarter a notch of the mouse wheel. Pulled up at RET, or with a click on GND SPLRS ARMED, it
+  arms; moved down or clicked again it disarms.
+- Flaps: dragged, or a position a notch of the wheel.
+- Pitch trim: a switch in the A380, not a wheel. Its upper half held is NOSE DN, its lower half NOSE UP; the mouse wheel
+  moves it for a moment. The number beside it is the stabilizer's angle (the cockpit's panel has none).
+- Rudder trim: the knob's left or right half held is NOSE L or NOSE R; RESET puts it back to 0. The window shows what the
+  cockpit's does.
+- Parking brake: the handle dragged right (ON) or left (OFF), or a click on ON or OFF. It does not take the wheel.
+- Overhead switches: only the lights and signs the A320's strip has. Dragged up or down, or a position a notch of the
+  wheel. As in the A380X, NAV and LOGO are two switches, LAND is one (no RETRACT) and SEAT BELTS has AUTO.
+- ECAM keys: a page key puts its page on the SD, and pressed again gives it back to the automatic choice (the key of the
+  page asked for has a green line). STS turns to the next page when STATUS has several, and MORE works only when STATUS
+  has more to show. ALL held goes through the pages; CLEAR is lit while there is a warning to clear. EMER CANC does
+  nothing yet, as nothing in the A380X reads it.
+- RMP: a reduced one, with VHF 1 .. 3 and the squawk. Click a STBY window or the SQWK window, type on the
+  keyboard, and Enter sets it; Backspace takes a digit back, Esc or a click elsewhere drops it. The leading 1
+  can be left out (215 is 121.500); what cannot be set stays, in amber. The arrows key swaps ACTIVE and STBY. The mouse
+  wheel over a STBY window's left half changes the MHz, over its right half the kHz. VHF1 .. 3 select what transmits (a
+  green line), IDENT is the transponder's, and STBY under SQWK says the transponder is on standby. With RMP 1 off it shows
+  RMP 1 OFF and does nothing.
+- Landing gear lever: dragged up or down; it takes neither a click nor the wheel. The lights are the nose gear and two for
+  each side, which light together, as the A380X gives one position for a side.
+- AUTO BRK: a click on RTO ARM; the selector by a click on a position's name, dragged left or right, or with the wheel.
+- A-SKID: dragged up (ON) or down (OFF).
+- BRK gauge: what the cockpit's gauge shows (the accumulator to 4000 psi, the left and right brakes to 3000).
+- ENG START: CRANK / NORM / IGN START, worked as the selector.
+- Pop-outs go to their slots by their titles (A380X_PFD_1, WASMINSTRUMENT (the ND), A380X_EWD, SD). The MFD has no slot:
+  the A380X's two MFDs pop out as one wide window.
+- The window's place and full screen are kept under keys of its own (`a380.`). Until an aircraft with four engines is
+  found it shows "WAITING FOR THE A380X".
+
 ### Running
 
-1. Start MSFS 2020 with an aircraft it has a panel for (the FlyByWire A32NX or the Skyhawk G1000).
+1. Start MSFS 2020 with an aircraft it has a panel for (the FlyByWire A32NX, the Skyhawk G1000 or the FlyByWire A380X).
 2. Run `dist\MSFS_PAP\MSFS_PAP.exe` (the first time, pick the aircraft). The panel connects by itself (again after the
    sim restarts) and shows "WAITING FOR MSFS2020" until then. The exe is the whole app and can be copied anywhere;
    it keeps its settings in `MSFS_PAP.ini` beside itself. It carries the SimConnect libraries: each run writes
@@ -282,7 +370,7 @@ folder.
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out
   windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts); the
-  last section (skyhawk) is the C172's panel
+  last two sections (skyhawk, a380) are the C172's and the A380's panels
 - `MSFS_PAP.ico`: the app's icon (the exe's and the windows'), embedded in the exe by the build; drawn by
   `icon\MakeIcon.cs`
 - `build.cmd`: the build

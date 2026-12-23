@@ -11,7 +11,7 @@ The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), th
 
 MSFS_PAP(MSFS Panel and Pedestal)는 MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는
 스위치·레버와 시뮬레이터 팝업 디스플레이를 붙이는 슬롯이 있고, SimConnect로 시뮬레이터에 바로 연결됩니다.
-기체는 A320(FlyByWire A32NX)과 C172(스카이호크 G1000)입니다.
+기체는 A320(FlyByWire A32NX), C172(스카이호크 G1000), A380(FlyByWire A380X)입니다.
 
 - 실행: [`dist/MSFS_PAP/MSFS_PAP.exe`](dist/MSFS_PAP/MSFS_PAP.exe) 파일 하나만 받아서 실행하면 됩니다(설치
   필요 없음). 필요한 것은 64비트 Windows 10/11과 MSFS 2020입니다. 설정은 exe 옆의 `MSFS_PAP.ini`에 저장됩니다.
@@ -28,7 +28,7 @@ MSFS_PAP(MSFS Panel and Pedestal)는 MSFS 2020 기체용 독립 실행형 Window
 
 MSFS_PAP (MSFS Panel and Pedestal): a stand-alone Windows panel for aircraft in MSFS 2020, with controls worked
 with the mouse and slots for the sim's pop-out displays, connected to the sim over SimConnect. Its aircraft are
-the A320 (FlyByWire A32NX) and the C172 (Skyhawk G1000).
+the A320 (FlyByWire A32NX), the C172 (Skyhawk G1000) and the A380 (FlyByWire A380X).
 
 - Run: download [`dist/MSFS_PAP/MSFS_PAP.exe`](dist/MSFS_PAP/MSFS_PAP.exe) alone and run it (nothing to
   install). It needs 64-bit Windows 10/11 and MSFS 2020. Settings are kept in `MSFS_PAP.ini` beside the exe.
