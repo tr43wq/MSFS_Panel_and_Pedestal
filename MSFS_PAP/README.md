@@ -41,6 +41,8 @@ C172(스카이호크 G1000)가 들어 있습니다.
 - 주파수 창을 클릭하면 보이는 VHF의 주파수를 입력할 수 있습니다(VOR, ILS, ADF는 대기 주파수, 코스가 보이는
   동안은 코스). TRAFFIC 선택기 위의 XPDR 창도 같은 방식으로, 클릭해서 스쿽 코드 네 자리(0~7)를
   입력하고 Enter를 누르면 설정됩니다(8, 9는 받지 않고 빨간색으로 표시).
+- 피치 트림 휠: 위아래로 끌어 돌립니다. 쥐고 있는 동안은 오토트림이 돌리려 해도 그 자리에 머물고, 놓으면 다시
+  오토트림이 맡습니다.
 - 러더 트림: 숫자 오른쪽의 노브는 누르고 있는 동안 NOSE L 또는 NOSE R로 돌리고(좌우로 끌거나 NOSE L / NOSE R
   위에서 마우스를 누르고 있기), 놓으면 제자리로 돌아옵니다. 숫자(버튼)를 클릭하면 트림이 0으로 돌아갑니다.
 - 마우스 휠: 조작부 위에서 휠을 돌리면 한 칸씩 움직입니다. 레버는 손잡이가 아니라 홈 어디에서나 됩니다. 위로
@@ -96,7 +98,8 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
     MAGNETOS와 FUEL SELECTOR는 가로 슬라이더라 손잡이를 좌우로 끌어도 됩니다.
   - MAGNETOS의 START는 누르고 있는 동안만 시동기가 돌고, 놓으면 BOTH로 돌아갑니다.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR, 엘리베이터 트림 휠은 위아래로 끌거나 휠을 돌립니다. MIXTURE와 CABIN
-    손잡이의 가운데 버튼은 조종석처럼 레버를 움직이는 동안 들어갔다가 나옵니다.
+    손잡이의 가운데 버튼은 조종석처럼 레버를 움직이는 동안 들어갔다가 나옵니다. 트림 휠은 끌어서 쥐고 있는 동안
+    오토파일럿이 돌리려 해도 그 자리에 머뭅니다.
   - 속도계·자세계·고도계 왼쪽 아래의 노브는 각각 TAS 눈금, 기준 막대, 기압 설정입니다(휠, 좌우로 끌기, 절반 클릭).
     자세계는 진공 압력이 낮으면 GYRO 깃발을 보여 줍니다.
   - 플랩의 파란 삼각형은 플랩의 실제 위치입니다. CABIN PWR 12V는 시뮬레이터에 기능이 없어 그림만 있습니다.
@@ -174,7 +177,8 @@ A control column and four slots for the pop-out displays (PFD, ND, E/WD, SD).
   808.080, as in the A32NX. A click on a window lets a frequency be typed for the VHF shown (for VOR, ILS and ADF
   the standby one, or the course while it is shown). The XPDR window over the TRAFFIC selector works the
   same way: a click, a squawk of four digits 0 .. 7 (8 and 9 are not taken and show red), Enter sets it. The
-  rudder trim knob right of its number turns NOSE L or
+  pitch trim wheels are dragged up and down; while held they stay where they are, whatever the autotrim does, and
+  it takes over again when they are let go. The rudder trim knob right of its number turns NOSE L or
   NOSE R while held (drag it left or right, or hold the mouse down on NOSE L / NOSE R) and springs back when let
   go; a click on the number (a button) sets the trim back to 0. How each control is worked and what it sends: the
   "controls" section of `MSFS_PAP.cs`. A panel is moved by the grip in its top-left corner (into another place, or
@@ -238,7 +242,7 @@ the sim.
   - START on the MAGNETOS runs the starter while it is held; let go, the key returns to BOTH.
   - THROTTLE, MIXTURE, CABIN HT, CABIN AIR and the elevator trim wheel are dragged up and down, or turned with the
     mouse wheel. The button in the knobs of the MIXTURE and the CABIN levers goes in while they are moved, as in the
-    cockpit.
+    cockpit. The trim wheel, dragged and held, stays where it is, whatever the autopilot trims.
   - The knobs at the lower left of the airspeed indicator, attitude indicator and altimeter set the TAS scale, the
     reference bars and the pressure (the wheel, dragging left or right, or a click on either half). The attitude
     indicator shows a GYRO flag while the vacuum is low.

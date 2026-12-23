@@ -2274,7 +2274,9 @@ static partial class Pedestal
 //                   same angle; below IDLE
 //                   THROTTLE_REVERSE_THRUST_HOLD (both engines) where reverse is not on the axis (TLA = -10 (axis + 1))
 //   ENG MODE        L:XMLVAR_ENG_MODE_SEL and TURBINE_IGNITION_SWITCH_SET(1/2)
-//   pitch trim      AXIS_ELEV_TRIM_SET from the trim wheel percentage (0 % = 4 DN .. 100 % = 13.5 UP)
+//   pitch trim      AXIS_ELEV_TRIM_SET from the trim wheel percentage (0 % = 4 DN .. 100 % = 13.5 UP), sent again
+//                   and again until the wheel is let go: the A32NX moves its wheel towards the value, and keeps the
+//                   autotrim off it, only in the frames an event comes in
 //   ENG MASTER      FUELSYSTEM_VALVE_OPEN / CLOSE, valve 1 / 2, on the square ON / OFF lamp: a click turns the
 //                   engine on, only a double click turns it off (a stray click must not shut one down)
 //   speed brake     SPOILERS_SET 0 .. 16384, armed above RET with SPOILERS_ARM_ON / OFF; with the lever at RET a
@@ -2485,7 +2487,12 @@ static partial class Pedestal
             {
                 // the scale turns with the pointer: one degree per TRIM_K down is one degree more nose up
                 double pct = TrimPercent(Clamp(Val(startValues, "TRIM_SCALE") + dy / TRIM_K, TRIM_DN, TRIM_UP));
-                if (double.IsNaN(cmdNum) || Math.Abs(pct - cmdNum) > 0.05) { cmdNum = pct; PitchTrim(pct); }
+                if (double.IsNaN(cmdNum) || Math.Abs(pct - cmdNum) > 0.05)
+                {
+                    cmdNum = pct;
+                    PitchTrim(pct);
+                    Sim.AppHold("AXIS_ELEV_TRIM_SET", TrimAxis(pct), 0);   // and stays there until let go
+                }
                 break;
             }
             case Ctl.RudKnob: RudTurn(dx < -12 ? -1 : dx > 12 ? 1 : rudStart); break;
@@ -2691,7 +2698,8 @@ static partial class Pedestal
         if (m == 0) Sim.AppSend("TURBINE_IGNITION_SWITCH_SET", 0);   // CRANK
         else { Sim.AppSend("TURBINE_IGNITION_SWITCH_SET1", m); Sim.AppSend("TURBINE_IGNITION_SWITCH_SET2", m); }
     }
-    static void PitchTrim(double pct) { Sim.AppSend("AXIS_ELEV_TRIM_SET", pct / 100 * 16383 * 2 - 16383); }
+    static double TrimAxis(double pct) { return pct / 100 * 16383 * 2 - 16383; }
+    static void PitchTrim(double pct) { Sim.AppSend("AXIS_ELEV_TRIM_SET", TrimAxis(pct)); }
 
     // ---- the mouse wheel: a step a notch, a lever up or a dial clockwise when turned up (the pitch trim as its
     // wheel's top goes: up is nose down). A lever takes it over its whole slot, since it moves away under the pointer.
@@ -2807,7 +2815,13 @@ static partial class Pedestal
                 from = fresh ? Val(v, "TRIM_SCALE") : wheelVal;
                 to = Clamp(OnGrid(from, quick ? 0.5 : 0.1, -d), TRIM_DN, TRIM_UP);
                 if (Math.Abs(to - from) < 0.01) return false;
-                PitchTrim(TrimPercent(to));
+                {
+                    // kept on until the A32NX's wheel is there: it does 12 percent a second at most, and slows down
+                    // over the last 4.5 (by a third of a second for each factor e)
+                    double pct = TrimPercent(to), way = Math.Abs(pct - TrimPercent(Val(v, "TRIM_SCALE")));
+                    PitchTrim(pct);
+                    Sim.AppKeep("AXIS_ELEV_TRIM_SET", TrimAxis(pct), 0, (int)(1500 + way * 100));
+                }
                 break;
             case Ctl.RudKnob:
                 rudWheel = d;
@@ -4211,7 +4225,8 @@ static class Sim
     //   RMP:what       RMP 1: MODE (the VHF to select), NAV, NAVMODE (6 .. 10), SWAP, ACT / STBY (a frequency in Hz),
     //                  CRS (a course), LOAD (see AppRmp)
     //   APT:key:name   the Skyhawk's: input event name set to the opposite of what the autopilot mode key is now
-    // A held event (the rudder trim knob turned and held) repeats every 25 ms until AppHold(null).
+    // A held event (the rudder trim knob turned and held) repeats every 25 ms until AppHold(null); so does a value
+    // kept on (a trim wheel held where it was dragged to, against the autotrim or the autopilot).
     // With MSFS_PAP_DRYRUN set to a file, commands are written there instead of being sent, and the sim's pop-outs
     // are left alone (Popups).
     static readonly string[] EventNames = {
@@ -4243,7 +4258,12 @@ static class Sim
     [StructLayout(LayoutKind.Sequential)] struct OneNumber { public double v; }
     static readonly Dictionary<string, uint> eventId = new Dictionary<string, uint>();
     static readonly Queue<KeyValuePair<string, double>> commands = new Queue<KeyValuePair<string, double>>();
-    static volatile string held;
+    // what is repeated, a key held or a value kept on: every heldEvery ms, until let go or (heldEnds) until heldEnd
+    // (Environment.TickCount). All under commands' lock but heldLast (SimConnect thread only).
+    static string held;
+    static double heldData;
+    static int heldEvery, heldEnd;
+    static bool heldEnds;
     static DateTime heldLast;
     static readonly string dryRun = Environment.GetEnvironmentVariable(PanelApp.Name + "_DRYRUN");
     internal static bool DryRun { get { return dryRun != null; } }
@@ -4253,18 +4273,26 @@ static class Sim
     static DateTime inputAsked, inputWaitSince;
 
     internal static void AppSend(string name, double data) { lock (commands) commands.Enqueue(new KeyValuePair<string, double>(name, data)); }
-    internal static void AppHold(string name) { lock (commands) pulse = null; held = name; }
+    internal static void AppHold(string name) { AppHold(name, 0, 25); }
+    internal static void AppHold(string name, double data, int every)
+    {
+        lock (commands) { held = name; heldData = data; heldEvery = every; heldEnds = false; }
+    }
     // held for ms more (a second at most in all, so that it ends soon after the wheel does); the other way at once
-    static string pulse;                  // under commands' lock, as pulseEnd (Environment.TickCount)
-    static int pulseEnd;
     internal static int AppPulse(string name, int ms)
     {
         lock (commands)
         {
-            int now = Environment.TickCount, left = pulse == name ? Math.Max(0, unchecked(pulseEnd - now)) : 0;
-            pulse = name;
-            return pulseEnd = unchecked(now + Math.Min(left + ms, 1000));
+            int now = Environment.TickCount, left = heldEnds && held == name ? Math.Max(0, unchecked(heldEnd - now)) : 0;
+            AppHold(name);
+            heldEnds = true;
+            return heldEnd = unchecked(now + Math.Min(left + ms, 1000));
         }
+    }
+    // a value kept on for ms from now
+    internal static void AppKeep(string name, double data, int every, int ms)
+    {
+        lock (commands) { AppHold(name, data, every); heldEnds = true; heldEnd = unchecked(Environment.TickCount + ms); }
     }
     // a note in the dry-run file (nothing without one)
     internal static void AppTrace(string what)
@@ -4311,14 +4339,15 @@ static class Sim
             lock (commands) { if (commands.Count == 0) break; c = commands.Dequeue(); }
             Command(c.Key, c.Value);
         }
-        string h = held;
-        if (h == null)
-            lock (commands)
-            {
-                if (pulse != null && unchecked(pulseEnd - Environment.TickCount) <= 0) pulse = null;
-                h = pulse;
-            }
-        if (h != null && (DateTime.Now - heldLast).TotalMilliseconds >= 25) { heldLast = DateTime.Now; Command(h, 0); }
+        string h;
+        double hd;
+        int every;
+        lock (commands)
+        {
+            if (heldEnds && unchecked(heldEnd - Environment.TickCount) <= 0) { held = null; heldEnds = false; }
+            h = held; hd = heldData; every = heldEvery;
+        }
+        if (h != null && (DateTime.Now - heldLast).TotalMilliseconds >= every) { heldLast = DateTime.Now; Command(h, hd); }
         for (int i = ecpLater.Count - 1; i >= 0; i--)
             if (DateTime.Now >= ecpLater[i].Key) { string k = ecpLater[i].Value; ecpLater.RemoveAt(i); EcpOut(k, false); }
         if (inputWaiting.Count > 0 && (DateTime.Now - inputWaitSince).TotalSeconds > 5)
@@ -6996,7 +7025,12 @@ class SkyhawkForm : PanelWindow
             if (c.Is == LCtl.Kind.Mag) AskMag(c, Math.Max(0, Math.Min(4, to))); else AskTank(c, Math.Max(0, Math.Min(2, to)));
         }
         else if (c.Is == LCtl.Kind.Pull) AskPull(c, startV + (c.OutIsOn ? dy : -dy) / Lower.Travel() * 100);
-        else if (c.Is == LCtl.Kind.Trim) AskTrim(c, startV + dy / 8);     // the wheel down: nose up
+        else if (c.Is == LCtl.Kind.Trim)
+        {
+            AskTrim(c, startV + dy / 8);     // the wheel down: nose up
+            // and it stays there until let go, whatever the autopilot trims meanwhile
+            Sim.AppHold("B:" + c.Event, Math.Round(Value(c.Key) / 100 * 16384), 25);
+        }
     }
 
     void ReleaseLower()
@@ -7007,6 +7041,7 @@ class SkyhawkForm : PanelWindow
         if (askedAt.ContainsKey(c.Key ?? "")) askedAt[c.Key] = Environment.TickCount;
         downL = -1;
         Capture = false;
+        if (c.Is == LCtl.Kind.Trim) Sim.AppHold(null);
         if (c.Is == LCtl.Kind.Mag && Value(c.Key) > 3.5)    // START springs back to BOTH
         {
             Ask(c, 3, 3);
