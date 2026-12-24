@@ -9003,14 +9003,14 @@ static class A320v2
     }
     public static readonly Place Thrust = new Place(8, 8, 1256, ROW3, 592 / 624f), Gear = new Place(326, 822, 1624, 144, 0.95f),
         Rud = new Place(242, 604, 1563, 1023, 0.98f), Park = new Place(72, 760, 1291, 972, 0.95f), Mode = new Place(320, 72, 1510, 903, 74 / 84f);
-    public static readonly Pedestal.ThrustShape Shape = new Pedestal.ThrustShape(346, 6.34f, 437, 461, 40, 441, 240, false, 11, 5);
+    public static readonly Pedestal.ThrustShape Shape = new Pedestal.ThrustShape(346, 6.34f, 437, 461, 40, 441, 240, false, 31, 0);
     public const float SYNC_Y = 70, ATHR_Y = 112;       // the lamps, in Thrust's units
     // the columns: the left one (speed brake, radar), the thrust levers', the right one (flaps, the ATC's arm); the boxes
     // under the thrust levers: parking brake, ENG with the rudder trim, ATC
-    public const float COL1 = 1088, COL1_W = 154, COL2 = 1250, COL2_W = 479, COL3 = 1737, COL3_W = 175,
+    public const float COL1 = 1088, COL1_W = 154, COL2 = 1250, COL2_W = 500, COL3 = 1758, COL3_W = COL1_W,
         PARK_X = 1250, PARK_W = 136, ENG_X = 1394, ENG_W = 232, ATC_X = 1634;
     // speed brake and flaps: their slots' x, the first position's y and the travel; the ARMED light
-    public const float SB_X = 1160, FL_X = 1838, SLOT_Y = 476, SLOT_LEN = 246, ARM_X = 1095, ARM_Y = SLOT_Y + 22, ARM_W = 30, ARM_H = 176;
+    public const float SB_X = 1160, FL_X = 1850, SLOT_Y = 476, SLOT_LEN = 246, ARM_X = 1095, ARM_Y = SLOT_Y + 22, ARM_W = 30, ARM_H = 176;
     const float PedLen = 172, PedSlotY = 598, PedSbX = 398, PedFlX = 584;        // the A320 panel's (Pedestal)
     // ENG 1 / 2: centre x, top, size (one word: ON or OFF); the line under them; the rudder trim's window
     public const float ENG1_X = 1424, ENG2_X = 1596, ENG_Y = 924, LAMP_W = 46, LAMP_H = 27, ENG_LINE = 970,
@@ -9019,7 +9019,7 @@ static class A320v2
     public const float RW_X = 1111, RW_ACT = 168, RW_STBY = 256, RW_W = 140, RW_H = 44, SWAP_X = 1206, SWAP_Y = 233, SWAP_S = 0.8f,
         VHF_X = 1123, VHF_DX = 58, VHF_Y = 344, VHF_W = 54;
     // the transponder's window; IDENT's centre and radius
-    public const float XP_X = 1778, XP_Y = SIDE + 28, XP_W = 94, XP_H = 34, ID_X = 1674, ID_Y = 943, ID_R = 9;
+    public const float XP_X = 1788, XP_Y = SIDE + 28, XP_W = 94, XP_H = 34, ID_X = 1674, ID_Y = 943, ID_R = 9;
 
     // The lights: Overhead's switches at SW_S, their pivots at SW_Y; the two LAND switches are one here, which shows the left
     // one's position and moves both.
@@ -9075,8 +9075,8 @@ static class A320v2
         new Dial("WXR_SYS", Sim.WxrSysVar, "SYS", -19, WXR, 996, WXR_S, null, "1", "OFF", "2"),
         new Dial("WXR_PWS", Sim.WxrPwsVar, "PWS", -18, WXR, 1054, WXR_S, null, "OFF", "AUTO"),
         new Dial("ATC_MODE", Sim.AtcModeVar, "MODE", 30, 1704, 890, ATC_S, Three, "STBY", "AUTO", "ON"),
-        new Dial("ATC_SYS", Sim.AtcSysVar, "SYS", 30, 1826, 930, ATC_S, Two, "1", "2"),
-        new Dial("ATC_ALT", Sim.AtcAltVar, "ALT RPTG", 30, 1826, 865, ATC_S, Two, "OFF", "ON"),
+        new Dial("ATC_SYS", Sim.AtcSysVar, "SYS", 30, 1835, 930, ATC_S, Two, "1", "2"),
+        new Dial("ATC_ALT", Sim.AtcAltVar, "ALT RPTG", 30, 1835, 865, ATC_S, Two, "OFF", "ON"),
         new Dial("TCAS_TFC", Sim.TcasTfcVar, "", 0, 1704, 1040, TCAS_S, Pedestal.TfcAngles, Pedestal.TfcLabels),
         new Dial("TCAS_MODE", Sim.TcasModeVar, "", 0, 1839, 1040, TCAS_S, Three, "STBY", "TA", "TA/RA"),
     };
@@ -9161,7 +9161,7 @@ static class A320v2
         bool armed = Num(v, "SPLR_ARMED") > 0.5;
         if (Math.Abs(p.X - SB_X) <= 43 && Math.Abs(p.Y - BrakeY(h, armed)) <= 20) return Pedestal.Ctl.SpeedBrake;
         if (h < 0.05 && In(p, ARM_X - 3, ARM_Y - 3, ARM_W + 6, ARM_H + 6)) return Pedestal.Ctl.SbArmed;    // the ARMED light, with the lever at RET
-        if (Math.Abs(p.X - FL_X) <= 48 && Math.Abs(p.Y - FlapsY(Num(v, "FLAPS_HANDLE"))) <= 21) return Pedestal.Ctl.Flaps;
+        if (Math.Abs(p.X - FL_X) <= 43 && Math.Abs(p.Y - FlapsY(Num(v, "FLAPS_HANDLE"))) <= 20) return Pedestal.Ctl.Flaps;
         return Pedestal.Ctl.None;
     }
 
@@ -9408,7 +9408,7 @@ static class A320v2
         for (int i = 0; i < 5; i++) p.Text("ARMED"[i].ToString(), ARM_X, ARM_Y + 5 + i * 34, ARM_W, 30, 24, armed ? Green : DarkGreen, 1);
         if (Pedestal.Active == Pedestal.Ctl.SbArmed) p.Frame(ARM_X + 1, ARM_Y + 1, ARM_W - 2, ARM_H - 2, 3, Held, 2, false);
         p.Img("sb_handle", SB_X - 42, BrakeY(Pedestal.Clamp(p.N("SPLR_HANDLE"), 0, 1), armed) - 18, 84, 36);
-        p.Img("flap_handle", FL_X - 47, FlapsY(p.N("FLAPS_HANDLE")) - 19.5f, 94, 39);
+        p.Img("flap_handle", FL_X - 42, FlapsY(p.N("FLAPS_HANDLE")) - 18, 84, 36);
 
         // ENG 1, ENG MODE, ENG 2; rudder trim; parking brake
         for (int e = 1; e <= 2; e++)
@@ -9494,7 +9494,7 @@ static partial class A320Art
 
         // RMP 1 | ECAM | landing gear
         float t = A320v2.ROW2, h = 248;
-        PanelBox(g, 1088, t, 186, h, Panel);
+        PanelPlate(g, 1088, t, 186, h, Panel);
         Text(g, "ACTIVE", 1181, t + 16, 14, Engrave, 1);
         Text(g, "STBY", 1136, t + 99, 14, Engrave, 1);
         Lcd(g, A320v2.RW_X, A320v2.RW_ACT, A320v2.RW_W, A320v2.RW_H);
@@ -9506,20 +9506,20 @@ static partial class A320Art
             RmpKey(g, "VHF " + (i + 1), x, A320v2.VHF_Y, A320v2.VHF_W, false);
             RmpLed(g, Color.FromArgb(255, 62, 66, 74), x, A320v2.VHF_Y - 22);
         }
-        PanelBox(g, 1282, t, 330, h, Panel);
+        PanelPlate(g, 1282, t, 330, h, Panel);
         Text(g, "ECAM", 1447, t + 17, 16, Engrave, 1);
         foreach (Overhead.Key k in A320v2.Keys)
             if (k.Id == "CLR" || k.Id == "STS")       // a rim round them, as on the panel
                 using (GraphicsPath p = Rounded(k.X - 26.5f, k.Y - 25, 53, 50, 6)) using (Pen e = P(Color.FromArgb(255, 150, 156, 166), 1.5f)) g.DrawPath(e, p);
-        PanelBox(g, 1620, t, 292, h, Panel);
+        PanelPlate(g, 1620, t, 292, h, Panel);
         PutAt(g, A320v2.Gear, delegate { GearBase(g); });
 
         // speed brake | thrust levers | flaps
         t = A320v2.ROW3; h = A320v2.SIDE - 8 - t;
         float c1 = A320v2.COL1 + A320v2.COL1_W / 2, c3 = A320v2.COL3 + A320v2.COL3_W / 2;
-        PanelBox(g, A320v2.COL1, t, A320v2.COL1_W, h, Panel);
-        PanelBox(g, A320v2.COL2, t, A320v2.COL2_W, A320v2.ROW4 - 8 - t, Panel);
-        PanelBox(g, A320v2.COL3, t, A320v2.COL3_W, h, Panel);
+        PanelPlate(g, A320v2.COL1, t, A320v2.COL1_W, h, Panel);
+        PanelPlate(g, A320v2.COL2, t, A320v2.COL2_W, A320v2.ROW4 - 8 - t, Panel);
+        PanelPlate(g, A320v2.COL3, t, A320v2.COL3_W, h, Panel);
         PutAt(g, A320v2.Thrust, delegate { ThrustBase(g, A320v2.Shape); });
         Text(g, "SPD BRK", c1, t + 34, 21, Engrave, 1);
         Text(g, "FLAPS", c3, t + 34, 21, Engrave, 1);
@@ -9533,14 +9533,14 @@ static partial class A320Art
             float y = y0 + len * i / 4;
             Line(g, Engrave, 2, sx + 20, y, sx + 39, y);        // the names clear of the handles
             if (sl[i] != "") Text(g, sl[i], sx + (i == 0 ? 39 : 45), y - (i == 0 ? 30 : 0), 16, Engrave, 0);
-            Line(g, Engrave, 2, fx - 44, y, fx - 21, y);
+            Line(g, Engrave, 2, fx - 41, y, fx - 21, y);
             Text(g, fl[i], fx - 52, y, i == 4 ? 17 : 22, Engrave, 2);
         }
 
         // weather radar | parking brake | ENG and rudder trim
         t = A320v2.ROW4; h = 1072 - t;
         PanelPlate(g, A320v2.COL1, A320v2.SIDE, A320v2.COL1_W, 1072 - A320v2.SIDE, Panel);
-        PanelBox(g, A320v2.PARK_X, t, A320v2.PARK_W, h, Panel);
+        PanelPlate(g, A320v2.PARK_X, t, A320v2.PARK_W, h, Panel);
         Text(g, "PARKING BRK", A320v2.PARK_X + A320v2.PARK_W / 2, t + 22, 16, Engrave, 1);
         PutAt(g, A320v2.Park, delegate { ParkDial(g); });
         PanelPlate(g, A320v2.ENG_X, t, A320v2.ENG_W, h, Panel);
