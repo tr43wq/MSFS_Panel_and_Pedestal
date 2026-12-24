@@ -10,8 +10,8 @@ The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), th
 ## 한국어
 
 MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는 스위치·레버와 시뮬레이터 팝업 디스플레이를
-붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 A320(FlyByWire A32NX),
-C172(스카이호크 G1000), A380(FlyByWire A380X)이 들어 있습니다.
+붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 C172(스카이호크 G1000),
+A320(FlyByWire A32NX, A320과 A320v2 패널 두 가지), A380(FlyByWire A380X)이 들어 있습니다.
 
 앱은 기체 선택 화면으로 시작합니다. 패널이 있는 기체마다 카드가 하나씩 있어서 나중에 기체를 더 넣을 수 있습니다.
 처음 실행할 때 이 화면이 나오고, 그 다음부터는 마지막으로 고른 기체를 바로 엽니다(`MSFS_PAP.ini`의 `aircraft=`).
@@ -108,6 +108,31 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 - 맨 위의 장식 판은 전체 화면에서 창 단추(기체 선택, 창 모드, 닫기)가 나타나는 자리라서 그 아래의 노브를 가리지 않습니다.
 - G1000이 있는 기체를 찾기 전까지는 "WAITING FOR THE SKYHAWK G1000"을 보여 줍니다.
 
+### A320v2 패널 (FlyByWire A32NX)
+
+같은 A32NX를 다르게 배치한 패널입니다. 왼쪽은 디스플레이 4개(PFD, ND, E/WD, SD)이고 오른쪽 조작부는 자리가 모두
+고정되어 있으며, 16:9 화면 전체가 창 크기에 맞춰 커지고 작아집니다. A320 패널에 있던 조작부는 조작 방법과 보내는
+명령이 같습니다(끌기, 클릭, 휠, 주파수·스쿽 입력).
+
+- 위에서 아래로: EXT LT와 INT LT 스위치 한 줄(LAND는 스위치 하나로 좌우를 함께 움직이고
+  왼쪽 위치를 보여 줌) / RMP 1, ECAM 컨트롤 패널, 랜딩 기어·오토브레이크·브레이크 /
+  스피드 브레이크, 추력 레버와 피치 트림, 플랩 / 기상 레이더, 파킹 브레이크, ENG 1·ENG MODE·ENG 2와 러더 트림,
+  ATC·TCAS
+- 추력 레버의 위치 이름(TO GA ~ 0, REV)과 피치 트림은 왼쪽에만 있습니다. ENG 1 / 2는 지금 상태(ON 또는 OFF)만 보여
+  주고, 조작은 A320 패널처럼 클릭하면 켜지고 더블클릭하면 꺼집니다.
+- RMP 1은 ACTIVE, STBY, 전환 키, VHF 1 / 2 / 3만 있습니다.
+- ECAM 키는 실제 패널의 자리에 있고 CLR(양쪽), STS, RCL이 더 있습니다. CLR과 STS는 실제 패널처럼 켜집니다.
+- ATC: MODE(STBY / AUTO / ON), SYS(1 / 2), ALT RPTG(OFF / ON), 코드 창, IDENT 버튼. TCAS: 표시 범위(THRT / ALL /
+  ABV / BLW)와 모드(STBY / TA / TA/RA). ATC FAIL은 A32NX에서 램프 시험 때만 켜지므로 이 패널에서는 늘 꺼져
+  있습니다.
+- 기상 레이더: MULTISCAN, GCS, MODE(WX / WX+T / TURB / MAP), SYS(1 / OFF / 2), PWS. 조종석의 스위치를 같이
+  움직이지만, 대부분은 A32NX가 아직 읽지 않아 화면에 달라지는 것이 없습니다.
+- 다이얼과 옆으로 눕는 스위치는 위치 글자를 클릭하거나 좌우로 끌거나 휠을 돌립니다(한 칸에 한 위치, 위로 돌리면
+  오른쪽).
+- 이 패널에 없는 것(A320 패널에는 있음): RMP의 LOAD와 STBY NAV, 패널 자리 옮기기, 창 모양에 따라 바뀌는 배치
+- 두 패널은 붙어 있던 팝업창을 서로 넘겨받습니다. 창 위치는 `MSFS_PAP.ini`에 `a320v2.`로 따로 저장되고, 처음에는
+  A320 패널의 창 자리에 열립니다.
+
 ### A380 패널 (FlyByWire A380X)
 
 위쪽에 세로로 긴(3:4) 디스플레이 슬롯 4개(PFD, ND, E/WD, SD)가 나란히 있고, 그 아래 가운데에 스로틀이 있습니다. 스로틀
@@ -178,7 +203,7 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 
 - `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
   부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
-  그림, 앱이 시작할 때 그림). 마지막 두 부분(skyhawk, a380)이 C172 패널과 A380 패널입니다
+  그림, 앱이 시작할 때 그림). 마지막 세 부분(skyhawk, a380, a320v2)이 C172, A380, A320v2 패널입니다
 - `MSFS_PAP.ico`: 앱 아이콘(exe와 창), 빌드할 때 exe에 들어감. `icon\MakeIcon.cs`가 그립니다
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
@@ -191,8 +216,8 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 ## English
 
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
-pop-out displays. Data comes straight from the sim over SimConnect. For now it has three aircraft, the A320
-(FlyByWire A32NX), the C172 (Skyhawk G1000) and the A380 (FlyByWire A380X).
+pop-out displays. Data comes straight from the sim over SimConnect. For now it has three aircraft, the C172
+(Skyhawk G1000), the A320 (FlyByWire A32NX, with two panels: A320 and A320v2) and the A380 (FlyByWire A380X).
 
 The app has an aircraft picker, a card per aircraft it has a panel for, so that more can be added later. It shows
 the first time, and after that the app opens the aircraft picked last at once (`aircraft=` in `MSFS_PAP.ini`).
@@ -300,6 +325,33 @@ the sim.
   that they do not cover the knobs under it.
 - Until an aircraft with the G1000 is found it shows "WAITING FOR THE SKYHAWK G1000".
 
+### The A320v2 panel (FlyByWire A32NX)
+
+Another layout for the same A32NX. The four displays (PFD, ND, E/WD, SD) are on the left; on the right every control has
+one fixed place, and the whole 16:9 picture scales with the window. What the A320 panel has too is worked the same way
+and sends the same commands (dragging, clicks, the wheel, typing a frequency or a squawk).
+
+- From top to bottom: the EXT LT and INT LT switches in one row (one LAND switch moves the left and right
+  ones together and shows the left one's position) / RMP 1, the ECAM control panel, landing gear with
+  autobrake and brakes / speed brake, thrust levers with the pitch trim, flaps / weather radar, parking brake, ENG 1,
+  ENG MODE and ENG 2 over the rudder trim, ATC and TCAS.
+- The thrust levers' positions (TO GA .. 0, REV) and the pitch trim are on the left only. ENG 1 / 2 show their state only,
+  ON or OFF; as in the A320 panel a click is on and a double click off.
+- RMP 1 has ACTIVE, STBY, the transfer key and VHF 1 / 2 / 3 only.
+- The ECAM keys are where the cockpit's panel has them, with CLR (on both sides), STS and RCL added. CLR and STS light
+  as in the cockpit.
+- ATC: MODE (STBY / AUTO / ON), SYS (1 / 2), ALT RPTG (OFF / ON), the code's window and the IDENT button. TCAS: traffic
+  (THRT / ALL / ABV / BLW) and mode (STBY / TA / TA/RA). ATC FAIL lights in the A32NX only in the lamp test, so here it
+  is always dark.
+- Weather radar: MULTISCAN, GCS, MODE (WX / WX+T / TURB / MAP), SYS (1 / OFF / 2) and PWS. They move the cockpit's own
+  switches, but most of them are not read by the A32NX yet, so nothing changes on the displays.
+- The selectors, and the switches that lie to a side: click a position's name, drag left or right, or turn the wheel
+  (a position a notch, up to the right).
+- Not in this panel (the A320 panel has them): the RMP's LOAD and STBY NAV, moving the panels about, and layouts that
+  follow the window's shape.
+- The two panels hand their pop-outs on to each other. The window's place is kept in `MSFS_PAP.ini` under `a320v2.`; the
+  first time it opens where the A320 panel's window was.
+
 ### The A380 panel (FlyByWire A380X)
 
 Four upright (3:4) display slots, PFD, ND, E/WD and SD, in a row, and the thrust levers under them in the middle, with
@@ -373,7 +425,7 @@ folder.
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out
   windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts); the
-  last two sections (skyhawk, a380) are the C172's and the A380's panels
+  last three sections (skyhawk, a380, a320v2) are the C172's, the A380's and the A320v2's panels
 - `MSFS_PAP.ico`: the app's icon (the exe's and the windows'), embedded in the exe by the build; drawn by
   `icon\MakeIcon.cs`
 - `build.cmd`: the build

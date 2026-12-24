@@ -2,9 +2,10 @@
 // MSFS_PAP (MSFS Panel and Pedestal): a stand-alone panel window for aircraft in MSFS 2020. The whole app is this
 // one file; build.cmd compiles it (C# 5, .NET Framework 4, x64) into a single exe, MSFS_PAP.exe, that carries the
 // SimConnect libraries. It opens the panel of the aircraft opened last, or first a picker of the aircraft it has
-// panels for (the A320, the Skyhawk and the A380); a panel goes back to the picker from its menu or from the button strip of
+// panels for (the Skyhawk, the A320 with two panels, and the A380); a panel goes back to the picker from its menu or from the button strip of
 // full screen. The start (PanelApp .. AircraftPicker), Feed, PanelWindow, TitleStrip, the pop-out windows and Sim's
-// connection are common to all aircraft; the last two sections are the Skyhawk's and the A380's, the rest the A320's.
+// connection are common to all aircraft; the last three sections are the Skyhawk's, the A380's and the A320v2's (another
+// layout of the A320's panel), the rest the A320's.
 // The A320's panel, for the FlyByWire A32NX:
 //   control column : its three panels are dragged by the grip in their top-left corner into any order, or to
 //                    the far end to put the column on the other side; its controls are worked with the mouse
@@ -29,6 +30,8 @@
 //   skyhawk          the Cessna 172 Skyhawk's panel (G1000): GCtl, G1000 (its units), LCtl, Lower (the switches, levers
 //                    and standby instruments under them), SkyhawkForm (its window)
 //   a380             the A380X's panel: A380 (its thrust levers and ENG MASTER switches), A380Form (its window)
+//   a320v2           the A320's controls laid out anew, with more of the cockpit's: A320v2 (places and own controls), its art,
+//                    A320v2Form (its window)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -291,7 +294,7 @@ sealed class Aircraft
 
 // The aircraft the picker offers, in its order. Another one is added with its own panel (window, sim side and art,
 // as PanelForm, Sim and A320Art are the A320's, SkyhawkForm, G1000 and Sim's G1000 part the Skyhawk's, and A380Form, A380 and Sim's A380 part the
-// A380's) and an entry here.
+// A380's; A320v2Form and A320v2 are a second panel for the A320, over the same Sim) and an entry here.
 static class Aircrafts
 {
     public static readonly Aircraft[] All =
@@ -315,6 +318,18 @@ static class Aircrafts
             {
                 Feed.Start(Craft.A320);
                 PanelForm f = new PanelForm();
+                Application.Run(f);
+                Feed.Stop();
+                return f.ToPicker;
+            },
+        },
+        new Aircraft
+        {
+            Maker = "AIRBUS", Model = "A320v2", Addon = "FlyByWire A32NX", Platform = "MSFS 2020",
+            Open = delegate
+            {
+                Feed.Start(Craft.A320);      // the same aircraft as the A320's panel
+                A320v2Form f = new A320v2Form();
                 Application.Run(f);
                 Feed.Stop();
                 return f.ToPicker;
@@ -512,7 +527,11 @@ class AircraftPicker : Form
         }
         float x = r.Left + 24;
         Write(g, a.Maker, x, r.Top + 34, 14, hot ? Cyan : Dim, false, Num, false);
-        Write(g, a.Model, x - 3, r.Top + 82, 56, Ink, false, Num, false);
+        // as large as the card is wide enough for
+        float size = 56;
+        using (Font f = new Font(Num, size, FontStyle.Regular, GraphicsUnit.Pixel))
+            size = Math.Min(size, size * (r.Right - 30 - x) / g.MeasureString(a.Model, f, 9999, StringFormat.GenericTypographic).Width);
+        Write(g, a.Model, x - 3, r.Top + 82, size, Ink, false, Num, false);
         using (Pen e = new Pen(Edge, 1.5f)) g.DrawLine(e, x, r.Top + 124, r.Right - 24, r.Top + 124);
         Write(g, a.Addon, x, r.Top + 150, 17, Ink, false, Num, false);
         Write(g, a.Platform, x, r.Top + 176, 15, Dim, false, Num, false);
@@ -651,6 +670,8 @@ abstract class PanelWindow : Form
     public abstract bool SlotShown(int i);
     public abstract Rectangle SlotScreenRect(int i);
     public abstract int SlotFor(string title);
+    // whose displays its slots take: panels of one aircraft hand their pop-outs on to each other (Popups)
+    public virtual string Displays { get { return GetType().Name; } }
     protected abstract void Relayout();                          // the window's size changed
     protected virtual void MouseMoved(Point c, bool leftDown) { }
     protected virtual void InputSeen() { }                       // a key or the mouse was used
@@ -1000,8 +1021,10 @@ class PanelForm : PanelWindow
         Point p = PointToScreen(new Point(x0, y0));
         return new Rectangle(p.X, p.Y, x1 - x0, y1 - y0);
     }
+    public override string Displays { get { return "A32NX"; } }
+    public override int SlotFor(string title) { return DisplayOf(title); }
     // slot named by a title word: PFD 0, ND 1, EWD (E/WD) 2, SD 3; -1 for none
-    public override int SlotFor(string title)
+    internal static int DisplayOf(string title)
     {
         foreach (string w in TitleWords(title))
         {
@@ -1082,7 +1105,7 @@ class PanelForm : PanelWindow
     }
 
     // has one of these keys a value in b other than in a?
-    static bool Changed(HashSet<string> keys, Dictionary<string, object> a, Dictionary<string, object> b)
+    internal static bool Changed(HashSet<string> keys, Dictionary<string, object> a, Dictionary<string, object> b)
     {
         if (a == null || b == null) return true;
         foreach (string key in keys)
@@ -1784,8 +1807,11 @@ class TitleStrip : Form
 // window size.
 class Art
 {
-    readonly Dictionary<string, Bitmap> source = A320Art.RenderAll();
+    readonly Dictionary<string, Bitmap> source;
     readonly Dictionary<string, Bitmap> scaled = new Dictionary<string, Bitmap>();
+
+    // v2: with the A320v2's
+    public Art(bool v2 = false) { source = A320Art.RenderAll(v2); }
 
     Bitmap Source(string name)
     {
@@ -2010,7 +2036,7 @@ static partial class Pedestal
     static readonly Color OffLit = Color.FromArgb(0xF5, 0xF5, 0xF5), OffDark = Color.FromArgb(0x30, 0x30, 0x30), BadEntry = Color.FromArgb(0xFF, 0x30, 0x30);
     static readonly Color ScaleLine = Color.FromArgb(0xE2, 0xE8, 0xEE), TakeoffBand = Color.FromArgb(0x1F, 0xAA, 0x3A);
 
-    static double Clamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+    internal static double Clamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
 
     // The three panels as ped_base has them, top to bottom: 0 thrust levers, 1 rudder trim / parking brake |
     // speed brake / flaps, 2 RMP 1 | gear / autobrake / brakes. A band is a panel box with half the gap round it;
@@ -2076,12 +2102,8 @@ static partial class Pedestal
     // the carried panel's outline
     public static void DrawLifted(Painter p, int s, float top) { p.Frame(OX + 7, top + 3, 626, BandH[s] - 6, 11, Cyan, 3, false); }
 
-    // thrust lever y: same piecewise mapping as A320Art.ThrY() (REV FULL -20 .. TOGA 45)
-    static float ThrY(double t)
-    {
-        t = Clamp(t, THR_REV_TLA, 45);
-        return (float)(t >= 0 ? THR_Y0 - t * THR_K : THR_Y0 + t / THR_REV_TLA * (THR_REV_Y - THR_Y0));
-    }
+    // thrust lever y (REV FULL -20 .. TOGA 45)
+    static float ThrY(double t) { return A320Shape.Y(t); }
 
     // the moving parts of panel s; the caller sets p.Dy to where the panel is
     public static void Draw(Painter p, int s)
@@ -2090,30 +2112,66 @@ static partial class Pedestal
         DrawGrip(p, s);
     }
 
+    // The thrust levers' panel, as the A320 has it or lower (the A320v2): where the levers stand at IDLE, their travel per
+    // degree up from there, the REV FULL stop, their slots' bottom; the trim's window and the y it is read at; whether
+    // the detents' names and the trim are on both sides or on the left only; how far the levers (with what is between
+    // them) stand right of the A320's place, and the names left of theirs.
+    internal sealed class ThrustShape
+    {
+        public readonly float Idle, K, Rev, Bottom, TrimTop, TrimBot, TrimC;
+        public readonly bool Both;
+        public readonly float LeversDx, NamesDx;
+        public ThrustShape(float idle, float k, float rev, float bottom, float trimTop, float trimBot, float trimC, bool both, float leversDx, float namesDx)
+        {
+            LeversDx = leversDx; NamesDx = namesDx;
+            Idle = idle; K = k; Rev = rev; Bottom = bottom; TrimTop = trimTop; TrimBot = trimBot; TrimC = trimC; Both = both;
+        }
+        // a lever's y at angle t (REV FULL -20 .. TOGA 45)
+        public float Y(double t)
+        {
+            t = Clamp(t, THR_REV_TLA, 45);
+            return (float)(t >= 0 ? Idle - t * K : Idle + t / THR_REV_TLA * (Rev - Idle));
+        }
+        // y here as the same angle's y in the A320's shape, on past the ends too
+        public float ToA320(float y) { return y <= Idle ? THR_Y0 - (Idle - y) / K * THR_K : THR_Y0 + (y - Idle) / (Rev - Idle) * (THR_REV_Y - THR_Y0); }
+    }
+    internal static readonly ThrustShape A320Shape = new ThrustShape(THR_Y0, THR_K, THR_REV_Y, 524, TRIM_TOP, TRIM_BOT, TRIM_C, true, 0, 0);
+
     static void Thrust(Painter p)
+    {
+        Levers(p, A320Shape);
+        ModeKnob(p);
+        // lamps: 1+2 (the levers move together, this app's setting) and A/THR (lit while A/THR is engaged, armed or active)
+        Lamp(p, SYNC_Y, "1+2", SyncOn);
+        Lamp(p, ATHR_Y, "A/THR", p.N("ATHR_STATUS") > 0.5);
+        Trim(p, A320Shape);
+        for (int e = 1; e <= 2; e++) Master(p, e, OX + (e == 1 ? ENGM_LX : ENGM_RX) - ENGM_S / 2, ENGM_Y - ENGM_S / 2);
+    }
+
+    internal static void Levers(Painter p, ThrustShape shape)
     {
         // thrust levers with their detent text
         for (int e = 1; e <= 2; e++)
         {
-            float x = e == 1 ? THR_LX : THR_RX, y = ThrY(p.N("TLA_" + e));
+            float x = (e == 1 ? THR_LX : THR_RX) + shape.LeversDx, y = shape.Y(p.N("TLA_" + e));
             p.Img("thr_handle", OX + x - 60, y - 22, 120, 44);
             p.Text(p.S("TLA_" + e + "_TEXT"), OX + x - 60, y - 11, 120, 22, 16, Cyan, 1);
         }
+    }
+
+    internal static void ModeKnob(Painter p)
+    {
         // ENG MODE selector: 0 CRANK, 1 NORM, 2 IGN START
         int mode = (int)Math.Round(p.N("ENG_MODE"));
         p.ImgRot("mode_knob", OX + 320 - 42, 72 - 42, 84, 84, mode == 0 ? -50 : (mode == 2 ? 50 : 0));
-        // lamps: 1+2 (the levers move together, this app's setting) and A/THR (lit while A/THR is engaged, armed or active)
-        Lamp(p, SYNC_Y, "1+2", SyncOn);
-        Lamp(p, ATHR_Y, "A/THR", p.N("ATHR_STATUS") > 0.5);
-        Trim(p);
-        // ENG MASTER 1 / 2: square lamps, ON (green) over OFF (white), the one that holds lit
-        for (int e = 1; e <= 2; e++)
-        {
-            bool on = p.B("ENG_MASTER_" + e);
-            float x0 = OX + (e == 1 ? ENGM_LX : ENGM_RX) - ENGM_S / 2, y0 = ENGM_Y - ENGM_S / 2;
-            p.Text("ON", x0, y0, ENGM_S, ENGM_S / 2, 16, on ? Green : DarkGreen, 1);
-            p.Text("OFF", x0, y0 + ENGM_S / 2, ENGM_S, ENGM_S / 2, 16, on ? OffDark : OffLit, 1);
-        }
+    }
+
+    // ENG MASTER e: a square lamp (its top left at x0, y0), ON (green) over OFF (white), the one that holds lit
+    internal static void Master(Painter p, int e, float x0, float y0)
+    {
+        bool on = p.B("ENG_MASTER_" + e);
+        p.Text("ON", x0, y0, ENGM_S, ENGM_S / 2, 16, on ? Green : DarkGreen, 1);
+        p.Text("OFF", x0, y0 + ENGM_S / 2, ENGM_S, ENGM_S / 2, 16, on ? OffDark : OffLit, 1);
     }
 
     // an RMP 1 window centred at x: its frequency, or while one is typed into it (controls) the digits so far, in a
@@ -2138,7 +2196,7 @@ static partial class Pedestal
     internal static float RmpLedY(float keyY) { return keyY - RMP_KH / 2 - 7; }   // the light's centre
     internal static PointF RmpSel { get { return new PointF(RMP_X0 + RMP_DX, RMP_Y2); } }
 
-    static void Lamp(Painter p, float y, string word, bool on)
+    internal static void Lamp(Painter p, float y, string word, bool on)
     {
         p.Img("lamp_box", OX + 320 - LAMP_W / 2 - 4, y - 4, LAMP_W + 8, LAMP_H + 8);
         p.Text(word, OX + 320 - LAMP_W / 2, y, LAMP_W, LAMP_H, 17, on ? Green : DarkGreen, 1);
@@ -2161,13 +2219,27 @@ static partial class Pedestal
         if (typed != null) p.Frame(xl - 3, XP_Y - 3, XP_W + 6, XP_H + 6, 5, Cyan, 2, false);
         // flaps
         p.Img("flap_handle", OX + FL_X - 38, (float)(FL_Y0 - 16 + Clamp(Math.Round(p.N("FLAPS_HANDLE")), 0, 4) * FL_STEP), 76, 32);
-        // rudder trim
-        p.Text(p.S("RUD_TRIM_TEXT"), OX + RUD_X - 62, RUD_Y, 124, 48, 32, Lcd, 1);
-        p.ImgRot("rud_knob", OX + RK_X - RK_S / 2, RK_Y - RK_S / 2, RK_S, RK_S, RudShown() * RK_TURN);
-        // parking brake: needle at 0 deg = OFF, 90 deg = ON
-        p.ImgRot("park_knob", OX + PB_X - PB_KNOB / 2, PB_Y - PB_KNOB / 2, PB_KNOB, PB_KNOB, p.B("PARK_BRK") ? 90 : 0);
+        RudTrim(p);
+        ParkBrake(p);
         // TCAS TRAFFIC: the selector's pointer
         p.ImgRot("tcas_knob", OX + TFC_X - TK_S / 2, TFC_Y - TK_S / 2, TK_S, TK_S, TfcAngles[TrafficPos(p.N("TCAS_TFC"))]);
+    }
+
+    internal static void RudTrim(Painter p)
+    {
+        p.Text(p.S("RUD_TRIM_TEXT"), OX + RUD_X - 62, RUD_Y, 124, 48, 32, Lcd, 1);
+        RudKnob(p);
+    }
+
+    internal static void RudKnob(Painter p)
+    {
+        p.ImgRot("rud_knob", OX + RK_X - RK_S / 2, RK_Y - RK_S / 2, RK_S, RK_S, RudShown() * RK_TURN);
+    }
+
+    internal static void ParkBrake(Painter p)
+    {
+        // parking brake: needle at 0 deg = OFF, 90 deg = ON
+        p.ImgRot("park_knob", OX + PB_X - PB_KNOB / 2, PB_Y - PB_KNOB / 2, PB_KNOB, PB_KNOB, p.B("PARK_BRK") ? 90 : 0);
     }
 
     // the TRAFFIC selector's position (0 .. 3) from what the sim keeps
@@ -2203,6 +2275,12 @@ static partial class Pedestal
         }
         if (p.B("RMP_SEL")) p.Img("rmp_sel_on", OX + RmpSel.X - 18, RmpSel.Y - 18, 36, 36);
         if (active == Ctl.ComSwap) p.Img("rmp_xfer_dn", OX + RAD_SW_X - RAD_SW_W / 2, RAD_Y + 4, RAD_SW_W, RAD_H - 8);
+        GearPanel(p);
+    }
+
+    // landing gear, autobrake, BRK FAN, A/SKID and the brake pressure gauge
+    internal static void GearPanel(Painter p)
+    {
         // landing gear lights L / NOSE / R
         string[] gears = { "GEAR_L", "GEAR_N", "GEAR_R" };
         float[] gx = AbX;
@@ -2238,15 +2316,15 @@ static partial class Pedestal
     }
 
     // Pitch trim wheels: rim marks and the THS scale turn with TRIM_SCALE (what the cockpit scale reads) and are
-    // read against the fixed index at TRIM_C. The window shows six degrees; what turns past it is clipped.
-    static void Trim(Painter p)
+    // read against the fixed index at the shape's TrimC. The window shows some six degrees; what turns past it is clipped.
+    internal static void Trim(Painter p, ThrustShape shape)
     {
-        float wt = TRIM_TOP + 3, wb = TRIM_BOT - 3, mh = 9, lh = TRIM_LBL_H;
+        float c = shape.TrimC, wt = shape.TrimTop + 3, wb = shape.TrimBot - 3, mh = 9, lh = TRIM_LBL_H;
         double t = p.N("TRIM_SCALE");
         float gap = TRIM_MARK_GAP, y0 = wt - mh;
         int count = (int)Math.Ceiling((wb - wt + mh) / gap) + 1;
         float span = count * gap, cw = TRIM_COV_X1 - TRIM_COV_X0;
-        foreach (string side in new[] { "l", "r" })
+        foreach (string side in shape.Both ? new[] { "l", "r" } : new[] { "l" })
         {
             bool left = side == "l";
             float wheel = left ? TRIM_WL : TRIM_WR;
@@ -2254,28 +2332,28 @@ static partial class Pedestal
             // rim marks, one per degree, wrapping round
             for (int i = 0; i < count; i++)
             {
-                double y = y0 + (((i * gap + TRIM_C - mh / 2 - y0) + t * TRIM_K) % span + span) % span;
+                double y = y0 + (((i * gap + c - mh / 2 - y0) + t * TRIM_K) % span + span) % span;
                 p.Img("trim_mark", OX + wheel - 13, (float)y, 26, mh);
             }
             // scale line from the NOSE UP 13.5 stop to the NOSE DN 4 stop, the green takeoff range over it
-            float u = At(TRIM_UP, t), d = At(TRIM_DN, t);
+            float u = At(TRIM_UP, t, c), d = At(TRIM_DN, t, c);
             if (d - u > 1) p.Rect(OX + Mx(left, TRIM_LINE_X - 1, 2), u, 2, d - u, ScaleLine);
-            u = At(TRIM_BAND_UP, t); d = At(TRIM_BAND_DN, t);
+            u = At(TRIM_BAND_UP, t, c); d = At(TRIM_BAND_DN, t, c);
             if (d - u > 1) p.Rect(OX + Mx(left, TRIM_LINE_X - TRIM_BAND_W / 2, TRIM_BAND_W), u, TRIM_BAND_W, d - u, TakeoffBand);
             // end marks and the numbers
             float lx = OX + Mx(left, TRIM_NUM_X, TRIM_LBL_W);
-            p.Img("trim_end_" + side + "_up", lx, At(TRIM_UP, t) - TRIM_END_TICK_UP, TRIM_LBL_W, TRIM_END_H);
-            p.Img("trim_end_" + side + "_dn", lx, At(TRIM_DN, t) - TRIM_END_TICK_DN, TRIM_LBL_W, TRIM_END_H);
+            p.Img("trim_end_" + side + "_up", lx, At(TRIM_UP, t, c) - TRIM_END_TICK_UP, TRIM_LBL_W, TRIM_END_H);
+            p.Img("trim_end_" + side + "_dn", lx, At(TRIM_DN, t, c) - TRIM_END_TICK_DN, TRIM_LBL_W, TRIM_END_H);
             for (int deg = (int)TRIM_DN + 1; deg <= 13; deg++)
             {
-                float y = At(deg, t);
+                float y = At(deg, t, c);
                 if (y + lh / 2 > wt && y - lh / 2 < wb)
                     p.Img("trim_lbl_" + side + "_" + (deg < 0 ? "m" + (-deg) : deg.ToString(CultureInfo.InvariantCulture)), lx, y - lh / 2, TRIM_LBL_W, lh);
             }
             p.NoClip();
         }
     }
-    static float At(double deg, double trim) { return (float)(TRIM_C - (deg - trim) * TRIM_K); }
+    static float At(double deg, double trim, float c) { return (float)(c - (deg - trim) * TRIM_K); }
     // the right wheel mirrors the left one
     static float Mx(bool left, float x, float w) { return left ? x : 640 - x - w; }
 }
@@ -2325,9 +2403,10 @@ static partial class Pedestal
 
 static partial class Pedestal
 {
-    enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, SbArmed, Xpdr, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
+    internal enum Ctl { None, Thrust1, Thrust2, SyncLamp, AthrLamp, ModeKnob, TrimL, TrimR, Master1, Master2, RudderTrim, RudKnob, ParkBrake, TcasTraffic, SpeedBrake, SbArmed, Xpdr, Flaps, ComSwap, ComAct, ComStby, AbLo, AbMed, AbMax, RmpVhf1, RmpVhf2, RmpVhf3, RmpLoad, RmpHf1, RmpHf2, RmpAm, RmpNav, RmpVor, RmpIls, RmpGls, RmpMls, RmpAdf, BrkFan, AntiSkid, Gear }
 
     static Ctl active = Ctl.None;
+    internal static Ctl Active { get { return active; } }
     static PointF grabAt;                 // where the control was grabbed
     static float grabOff;                 // pointer below the part's own position when grabbed
     static Dictionary<string, object> startValues;
@@ -2354,11 +2433,11 @@ static partial class Pedestal
     }
 
     static bool In(PointF p, float x0, float y0, float x1, float y1) { return p.X >= x0 && p.X <= x1 && p.Y >= y0 && p.Y <= y1; }
-    static float Dist(PointF p, float x, float y) { return (float)Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y)); }
+    internal static float Dist(PointF p, float x, float y) { return (float)Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y)); }
     static readonly float[] AbX = { 360, 432, 504 };   // the gear lights' and autobrake keys' centres
 
     // the control of panel s under p
-    static Ctl HitTest(int s, PointF p, Dictionary<string, object> v)
+    internal static Ctl HitTest(int s, PointF p, Dictionary<string, object> v)
     {
         if (s == 0)
         {
@@ -2412,7 +2491,11 @@ static partial class Pedestal
     // the pointer over a control: how it is moved
     public static Cursor ControlCursor(int s, PointF p, Dictionary<string, object> v)
     {
-        switch (HitTest(s, p, v))
+        return CursorOf(HitTest(s, p, v));
+    }
+    internal static Cursor CursorOf(Ctl c)
+    {
+        switch (c)
         {
             case Ctl.None: return null;
             case Ctl.ModeKnob: case Ctl.RudKnob: case Ctl.ParkBrake: case Ctl.TcasTraffic: return Cursors.SizeWE;
@@ -2434,6 +2517,13 @@ static partial class Pedestal
         Ctl c = HitTest(s, p, v);
         Sim.AppTrace("down panel " + s + " at " + p.X + "," + p.Y + ": " + c);
         if (c == Ctl.None) return false;
+        Begin(c, p, v, clicks);
+        return true;
+    }
+
+    // control c grabbed at p (in ped_base units, wherever the panel shows it: the A320v2 has its own places)
+    internal static void Begin(Ctl c, PointF p, Dictionary<string, object> v, int clicks)
+    {
         active = c;
         wheelCtl = Ctl.None;
         downClicks = clicks;
@@ -2482,7 +2572,6 @@ static partial class Pedestal
                 RudTurn(rudStart);
                 break;
         }
-        return true;
     }
 
     // the grabbed control dragged to p
@@ -2566,14 +2655,17 @@ static partial class Pedestal
     }
 
     // left button released at p (or the drag lost)
-    public static void EndControl(PointF p, bool released)
+    public static void EndControl(PointF p, bool released) { Release(released, released && HitTest(PanelOf(active), p, startValues) == active); }
+
+    // let go, or lost; over: still on the control, which is what a push button acts on
+    internal static void Release(bool released, bool over)
     {
         Ctl c = active;
         active = Ctl.None;
         Sim.AppHold(null);
         rudDir = 0;   // the rudder trim knob springs back
         Sim.AppTrace("end " + c + (released ? " released" : " lost"));
-        if (!released || HitTest(PanelOf(c), p, startValues) != c) return;
+        if (!over) return;
         if (c == Ctl.ComSwap) Sim.AppRmp("SWAP", 0);
         else if (c >= Ctl.RmpVhf1 && c <= Ctl.RmpVhf3) Sim.AppRmp("MODE", c - Ctl.RmpVhf1 + 1);
         else if (c == Ctl.RmpLoad) Sim.AppRmp("LOAD", 0);
@@ -2775,8 +2867,13 @@ static partial class Pedestal
     // the wheel turned by delta (120 a notch, up above 0) at p on panel s
     public static void Wheel(int s, PointF p, int delta, Dictionary<string, object> v)
     {
-        Ctl c = active == Ctl.None ? WheelAt(s, p, v) : Ctl.None;
-        if (c == Ctl.None || c == Ctl.ComStby && ComEditing) return;
+        WheelOn(active == Ctl.None ? WheelAt(s, p, v) : Ctl.None, p, delta, v);
+    }
+
+    // the wheel over control c, p in ped_base units (Begin)
+    internal static void WheelOn(Ctl c, PointF p, int delta, Dictionary<string, object> v)
+    {
+        if (active != Ctl.None || c == Ctl.None || c == Ctl.ComStby && ComEditing) return;
         int now = Environment.TickCount;
         if (c != wheelCtl) { wheelAcc = 0; wheelAt = wheelMoved = unchecked(now - 100000); }
         if (c != wheelCtl || unchecked(now - wheelAt) > (c == Ctl.TrimL ? WHEEL_KEEP_TRIM : WHEEL_KEEP))
@@ -3177,7 +3274,7 @@ static class Overhead
 
     // ---- dragging a switch: grabbed at its position then, it goes a position up or down every POS_STEP the
     // pointer moves, each move sent as it is made (as the column's flaps lever)
-    static int active = -1, startPos, cmdPos;
+    static int active = -1, with = -1, startPos, cmdPos;
     static float grabY;
 
     // left button down at l: true when it grabbed a switch or holds a key down
@@ -3187,17 +3284,24 @@ static class Overhead
         Sim.AppTrace("down overhead at " + l.X + "," + l.Y + ": " + (i >= 0 ? Switches[i].Key : ki >= 0 ? Keys[ki].Id : "none"));
         if (ki >= 0) return PressKey(ki, l);
         if (i < 0) return false;
-        active = i;
-        grabY = l.Y;
-        startPos = cmdPos = Shown(i, Num(v, "SW_" + Switches[i].Key));
+        Grab(i, -1, l.Y, v);
         return true;
+    }
+
+    // switch i grabbed at y (strip units); also: another that moves with it, -1 for none (the A320v2's one LAND switch)
+    internal static void Grab(int i, int also, float y, Dictionary<string, object> v)
+    {
+        active = i;
+        with = also;
+        grabY = y;
+        startPos = cmdPos = Shown(i, Num(v, "SW_" + Switches[i].Key));
     }
 
     public static void DragControl(PointF l)
     {
         if (active < 0) return;
         int to = Math.Max(0, Math.Min(Switches[active].Pos.Length - 1, startPos + (int)Math.Round((l.Y - grabY) / POS_STEP)));
-        if (to != cmdPos) { Move(active, cmdPos, to); cmdPos = to; }
+        if (to != cmdPos) { Move(active, with, cmdPos, to); cmdPos = to; }
     }
 
     public static void EndControl() { active = -1; ReleaseKey(); }
@@ -3205,14 +3309,20 @@ static class Overhead
     public static void Wheel(PointF l, bool up, Dictionary<string, object> v)
     {
         int i = At(l);
-        if (i < 0 || i == active) return;
-        Sw s = Switches[i];
-        int from = Shown(i, Num(v, "SW_" + s.Key)), to = Math.Max(0, Math.Min(s.Pos.Length - 1, from + (up ? -1 : 1)));
-        if (to != from) Move(i, from, to);
+        if (i >= 0 && i != active) Step(i, -1, up, v);
     }
 
-    static void Move(int i, int from, int to)
+    // switch i a position up or down, and also with it (Grab)
+    internal static void Step(int i, int also, bool up, Dictionary<string, object> v)
     {
+        Sw s = Switches[i];
+        int from = Shown(i, Num(v, "SW_" + s.Key)), to = Math.Max(0, Math.Min(s.Pos.Length - 1, from + (up ? -1 : 1)));
+        if (to != from) Move(i, also, from, to);
+    }
+
+    static void Move(int i, int also, int from, int to)
+    {
+        if (also >= 0) Move(also, -1, from, to);
         Sw s = Switches[i];
         pending[i] = to;
         pendingAt[i] = Environment.TickCount;
@@ -3310,16 +3420,18 @@ static class Overhead
     public static void DrawLifted(Painter p, float boxX) { p.Frame(3 - boxX, 3, W - 6, H - 6, 11, Cyan, 3, false); }
     public static readonly Color Back = Color.FromArgb(20, 23, 28);   // round the boxes, as the column's
 
+    internal static void DrawLever(Painter p, int i)
+    {
+        Sw s = Switches[i];
+        int pos = Shown(i, p.N("SW_" + s.Key));
+        if (s.Pos.Length == 2 && pos == 1) pos = 2;
+        p.Img(LeverImage(s.Kind, pos), s.X - LEVER_W / 2, s.Y - LEVER_H / 2, LEVER_W, LEVER_H);
+    }
+
     // the levers, the keys and the grip; the rest is ovhd_base, in the window's background
     public static void Draw(Painter p)
     {
-        for (int i = 0; i < Switches.Length; i++)
-        {
-            Sw s = Switches[i];
-            int pos = Shown(i, p.N("SW_" + s.Key));
-            if (s.Pos.Length == 2 && pos == 1) pos = 2;
-            p.Img(LeverImage(s.Kind, pos), s.X - LEVER_W / 2, s.Y - LEVER_H / 2, LEVER_W, LEVER_H);
-        }
+        for (int i = 0; i < Switches.Length; i++) DrawLever(p, i);
         if (CoverOpen && keyDown < 0 && unchecked(Environment.TickCount - coverAt) > 5000) CoverOpen = false;
         for (int i = 0; i < Keys.Length; i++)
         {
@@ -3378,15 +3490,15 @@ class Popups
     IntPtr carried = IntPtr.Zero;                                // pulled out, following the pointer
     // A panel closed to go back to the aircraft picker hands its slots on (HandOver): the next panel snaps those
     // pop-outs into the same slots again as soon as it is shown (handedOn, taken by it).
-    // Only a panel of the same aircraft takes them: another one's slots are for other displays.
+    // Only a panel of the same aircraft (Displays) takes them: another one's slots are for other displays.
     static IntPtr[] handover;
-    static Type handoverFrom;
+    static string handoverFrom;
     IntPtr[] handedOn;
 
     public Popups(PanelWindow form)
     {
         this.form = form;
-        if (handoverFrom == form.GetType()) handedOn = handover;
+        if (handoverFrom == form.Displays) handedOn = handover;
         handover = null;
         drag = new DragOut(this, form);
         Timer t = new Timer();
@@ -3856,7 +3968,7 @@ class Popups
     }
 
     // the panel is closing to go back to the aircraft picker: the next panel snaps these into the same slots
-    public void HandOver() { handover = (IntPtr[])slot.Clone(); handoverFrom = form.GetType(); }
+    public void HandOver() { handover = (IntPtr[])slot.Clone(); handoverFrom = form.Displays; }
 
     // frames back on, where they are; they are snapped again only after being moved
     public void ReleaseAll()
@@ -4141,8 +4253,15 @@ static class Vars
         {"ECP_APU", "L:A32NX_ECP_LIGHT_APU", "number"}, {"ECP_COND", "L:A32NX_ECP_LIGHT_COND", "number"},
         {"ECP_DOOR", "L:A32NX_ECP_LIGHT_DOOR", "number"}, {"ECP_BRAKES", "L:A32NX_ECP_LIGHT_BRAKES", "number"},
         {"ECP_FLT_CTL", "L:A32NX_ECP_LIGHT_FLT_CTL", "number"},
+        // the A320v2's own: the other lit ECAM keys, the ATC and TCAS panel, the weather radar's switches (A320v2.Dials)
+        {"ECP_CLR_1", "L:A32NX_ECP_LIGHT_CLR_1", "number"}, {"ECP_CLR_2", "L:A32NX_ECP_LIGHT_CLR_2", "number"},
+        {"ECP_STS", "L:A32NX_ECP_LIGHT_STS", "number"},
+        {"ATC_MODE", Sim.AtcModeVar, "number"}, {"ATC_SYS", Sim.AtcSysVar, "number"}, {"ATC_ALT", Sim.AtcAltVar, "number"},
+        {"TCAS_MODE", Sim.TcasModeVar, "number"},
+        {"WXR_SCAN", Sim.WxrScanVar, "number"}, {"WXR_GCS", Sim.WxrGcsVar, "number"}, {"WXR_MODE", Sim.WxrModeVar, "number"},
+        {"WXR_SYS", Sim.WxrSysVar, "number"}, {"WXR_PWS", Sim.WxrPwsVar, "number"},
     };
-    public const int Count = 73;   // the rows of List (AppInit checks it): raise it with a row added
+    public const int Count = 85;   // the rows of List (AppInit checks it): raise it with a row added
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -4282,16 +4401,24 @@ static class Sim
     const string NoPedVar = "L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position";
     const string NavLogoVar = "L:A32NX_LIGHTS_NAV_LOGO", NoseVar = "L:LIGHTING_LANDING_1";
     const string SdPageVar = "L:A32NX_ECAM_SD_CURRENT_PAGE_INDEX", EcpWarnWordVar = "L:A32NX_ECP_WARNING_SWITCH_WORD";
-    const string EcpAllVar = "L:A32NX_ECP_DISCRETE_OUT_ALL", EcpEmerCancVar = "L:A32NX_ECP_DISCRETE_OUT_EMER_CANC";
+    const string EcpAllVar = "L:A32NX_ECP_DISCRETE_OUT_ALL", EcpEmerCancVar = "L:A32NX_ECP_DISCRETE_OUT_EMER_CANC",
+        EcpClrVar = "L:A32NX_ECP_DISCRETE_OUT_CLR", EcpStsVar = "L:A32NX_ECP_DISCRETE_OUT_STS", EcpRclVar = "L:A32NX_ECP_DISCRETE_OUT_RCL";
     static readonly string[] WritableVars = { ModeSelVar, NoPedVar, NavLogoVar, NoseVar, SdPageVar, EcpWarnWordVar, EcpAllVar, EcpEmerCancVar,
         RmpModeVar, RmpStby2Var, RmpStby3Var, Rmp2Stby3Var, AtsuRmpVar, BrkFanVar,
         RmpNavVar, RmpVorActVar, RmpVorStbyVar, RmpVorCrsVar, RmpIlsActVar, RmpIlsStbyVar, RmpIlsCrsVar, RmpAdfActVar, RmpAdfStbyVar,
         LsCourseVar, TcasTfcVar, AthrDiscVar, SeatBeltVar, AutoBrakeVar, RtoVar, StsPageVar, StsMoreVar,
         Btn + "TOCONFIG", Btn + "CL", Btn + "CHECK_LH", Btn + "CHECK_RH", Btn + "ABNPROC", Btn + "EMERCANC", Btn + "UP", Btn + "DOWN",
-        Btn + "ALL", Btn + "CLR", Btn + "CLR2", Btn + "RCL" };
+        Btn + "ALL", Btn + "CLR", Btn + "CLR2", Btn + "RCL",
+        EcpClrVar, EcpStsVar, EcpRclVar, AtcModeVar, AtcSysVar, AtcAltVar, TcasModeVar, WxrScanVar, WxrGcsVar, WxrModeVar, WxrSysVar, WxrPwsVar };
     internal const string BrkFanVar = "L:A32NX_BRAKE_FAN_BTN_PRESSED";   // BRK FAN (Pedestal)
     // the TCAS panel's TRAFFIC selector (Pedestal), as the cockpit's selector keeps it
     internal const string TcasTfcVar = "L:A32NX_SWITCH_TCAS_Traffic_Position";
+    // the A320v2's selectors, as the cockpit's own keep them: ATC (0 STBY, 1 AUTO, 2 ON; 0 system 1, 1 system 2; 1 ALT RPTG
+    // on), TCAS (0 STBY, 1 TA, 2 TA/RA), weather radar (1 AUTO; MODE 0 WX, 1 WX+T, 2 TURB, 3 MAP; SYS 0 system 1, 1 OFF,
+    // 2 system 2). The A32NX sets the transponder from the ATC ones itself.
+    internal const string AtcModeVar = "L:A32NX_TRANSPONDER_MODE", AtcSysVar = "L:A32NX_TRANSPONDER_SYSTEM", AtcAltVar = "L:A32NX_SWITCH_ATC_ALT",
+        TcasModeVar = "L:A32NX_SWITCH_TCAS_Position", WxrScanVar = "L:A32NX_RADAR_MULTISCAN_AUTO", WxrGcsVar = "L:A32NX_RADAR_GCS_AUTO",
+        WxrModeVar = "L:XMLVAR_A320_WeatherRadar_Mode", WxrSysVar = "L:XMLVAR_A320_WeatherRadar_Sys", WxrPwsVar = "L:A32NX_SWITCH_RADAR_PWS_Position";
     enum Ev { First = 100 }
     enum Priority : uint { Highest = 1 }            // SIMCONNECT_GROUP_PRIORITY_HIGHEST
     enum WriteDef { First = 10 }                    // + the index in WritableVars
@@ -4650,7 +4777,8 @@ static class Sim
     //   page keys   the SD page is set as the display management computer sets it when one is pressed: that
     //               page, or none when it is the one shown
     //   ALL         held on the panel's hardwired output, which the SD reads (pages cycle while it is held)
-    //   EMER CANC   held on the panel's hardwired output, which the warning system reads
+    //   EMER CANC, CLR, STS, RCL   held on the panel's hardwired outputs, which the warning system reads (the last three
+    //               are keys of the A320v2's panel only)
     //   T.O CONFIG  held in bit 18 of the panel's warning switch word, which the warning system reads
     // What is held stays at least 300 ms, as the panel holds a key's output for the systems to see it.
     static readonly string[] SdPages = { "ENG", "BLEED", "PRESS", "ELEC", "HYD", "FUEL", "APU", "COND", "DOOR", "WHEEL", "FCTL" };
@@ -4683,6 +4811,9 @@ static class Sim
         {
             case "ALL": Command(EcpAllVar, down ? 1 : 0); break;
             case "EMER_CANC": Command(EcpEmerCancVar, down ? 1 : 0); break;
+            case "CLR": Command(EcpClrVar, down ? 1 : 0); break;
+            case "STS": Command(EcpStsVar, down ? 1 : 0); break;
+            case "RCL": Command(EcpRclVar, down ? 1 : 0); break;
             case "TO_CONFIG": Command(EcpWarnWordVar, WordBit(V("_ECP_WARN_WORD"), 18, down)); break;
         }
     }
@@ -5102,12 +5233,13 @@ static partial class A320Art
     static Dictionary<string, Bitmap> images;
 
     // every image, by name
-    public static Dictionary<string, Bitmap> RenderAll()
+    public static Dictionary<string, Bitmap> RenderAll(bool v2)
     {
         images = new Dictionary<string, Bitmap>();
         Idle();
         PedestalAll();
         OverheadAll();
+        if (v2) V2All();
         return images;
     }
 
@@ -5207,7 +5339,7 @@ static partial class A320Art
     // the three panels: 1 thrust levers (top half), then a quarter each for 2 rudder trim / parking brake |
     // speed brake / flaps and 3 RMP 1 | gear / autobrake / brake pressure
     public const float S1_Y = 8, S1_H = 524, S2_Y = 540, S2_H = 262, S3_Y = 810, S3_H = 262;
-    public const float THR_Y0 = 398, THR_K = 7.5f, THR_LX = 214, THR_RX = 426;   // y(tla) = THR_Y0 - tla * THR_K
+    public const float THR_LX = 214, THR_RX = 426;                              // the levers' y: Pedestal.ThrustShape
     public const float SB_X = 398, SB_Y0 = 598, SB_LEN = 172;                  // y = SB_Y0 + handle * SB_LEN
     public const float FL_X = 584, FL_Y0 = 598, FL_STEP = 43;                  // y = FL_Y0 + index * FL_STEP
     public const float GEAR_LX = 366, GEAR_UP_Y = 984, GEAR_DN_Y = 1040;
@@ -5230,8 +5362,7 @@ static partial class A320Art
     static readonly float[] GearX = { 360, 432, 504 };
 
     // forward range is linear from IDLE (0) to TOGA (45); reverse (TLA 0..-20) runs down to the REV FULL stop
-    public const float THR_REV_Y = 500, THR_REV_TLA = -20;
-    static float ThrY(float t) { return t >= 0 ? THR_Y0 - t * THR_K : THR_Y0 + t / THR_REV_TLA * (THR_REV_Y - THR_Y0); }
+    // (Pedestal.ThrustShape)
 
     static void PedestalAll()
     {
@@ -5244,11 +5375,10 @@ static partial class A320Art
 
     // ---- pitch trim wheels, outboard of the thrust levers and under the ENG MASTER switches. Each wheel carries a THS scale that turns with it:
     // degrees (UP above 0, DN below) with their ticks on the wheel side of one scale line, which is green over
-    // the takeoff range. It is read against a fixed white index at TRIM_C. A scale value d sits at
-    // y = TRIM_C - (d - trim) * TRIM_K (placed by the app, which clips the parts to the window
-    // TRIM_TOP..TRIM_BOT, TRIM_COV_X0..TRIM_COV_X1); the rim marks scroll at the same rate.
-    // The window shows six degrees (TRIM_BOT - TRIM_TOP - 6 = 6 * TRIM_K).
-    public const float TRIM_WL = 34, TRIM_WR = 606, TRIM_TOP = 138, TRIM_BOT = 504, TRIM_C = 321, TRIM_K = 60;
+    // the takeoff range. It is read against a fixed white index at TrimC (the shape's, as the window's top and bottom). A scale value d sits at
+    // y = TrimC - (d - trim) * TRIM_K (placed by the app, which clips the parts to the window
+    // TrimTop..TrimBot, TRIM_COV_X0..TRIM_COV_X1); the rim marks scroll at the same rate.
+    public const float TRIM_WL = 34, TRIM_WR = 606, TRIM_K = 60;
     public const float TRIM_UP = 13.5f, TRIM_DN = -4, TRIM_MARK_GAP = 60, TRIM_COV_X0 = 10, TRIM_COV_X1 = 112;
     // green takeoff range on the scale line (deg, + up), as on the aircraft's pedestal scale
     public const float TRIM_BAND_UP = 3.71f, TRIM_BAND_DN = -2.5f;
@@ -5258,12 +5388,13 @@ static partial class A320Art
     public const float TRIM_END_H = 48, TRIM_END_TICK_UP = 40, TRIM_END_TICK_DN = 16;
     public const float TRIM_NUM_X = 58, TRIM_LBL_W = 34, TRIM_LBL_H = 36, TRIM_LINE_X = 92, TRIM_BAND_W = 4, TRIM_IDX_X = 96;
 
-    static void TrimWheelAndScale(Graphics g, int side)
+    static void TrimWheelAndScale(Graphics g, int side, Pedestal.ThrustShape shape)
     {
+        float top = shape.TrimTop, height = shape.TrimBot - top, at = shape.TrimC;
         float c = side < 0 ? TRIM_WL : TRIM_WR;
         // wheel seen edge-on in its well: dark rim, lighter in the middle where it bulges
-        using (GraphicsPath well = Rounded(c - 20, TRIM_TOP - 4, 40, TRIM_BOT - TRIM_TOP + 8, 12)) using (SolidBrush s = Br(SlotCol)) g.FillPath(s, well);
-        using (GraphicsPath body = Rounded(c - 16, TRIM_TOP, 32, TRIM_BOT - TRIM_TOP, 10))
+        using (GraphicsPath well = Rounded(c - 20, top - 4, 40, height + 8, 12)) using (SolidBrush s = Br(SlotCol)) g.FillPath(s, well);
+        using (GraphicsPath body = Rounded(c - 16, top, 32, height, 10))
         using (LinearGradientBrush lg = new LinearGradientBrush(new PointF(c - 16, 0), new PointF(c + 16, 0), Color.Black, Color.Black))
         {
             ColorBlend cb = new ColorBlend();
@@ -5274,7 +5405,7 @@ static partial class A320Art
         }
         // the fixed index (the scale line turns with the scale: it ends at the travel stops, drawn by the app)
         float ix = side < 0 ? TRIM_IDX_X : PW - TRIM_IDX_X, iw = 11 * side;   // points at the line from the lever side
-        PointF[] tri = { new PointF(ix, TRIM_C), new PointF(ix - iw, TRIM_C - 7), new PointF(ix - iw, TRIM_C + 7) };
+        PointF[] tri = { new PointF(ix, at), new PointF(ix - iw, at - 7), new PointF(ix - iw, at + 7) };
         using (SolidBrush s = Br(Color.White)) g.FillPolygon(s, tri);
         using (Pen p = P(Color.FromArgb(255, 20, 22, 26), 1.2f)) g.DrawPolygon(p, tri);
     }
@@ -5373,15 +5504,21 @@ static partial class A320Art
 
     static void PanelBox(Graphics g, float x, float y, float w, float h, Color fill)
     {
-        using (GraphicsPath p = Rounded(x, y, w, h, 10))
-        {
-            using (SolidBrush b = Br(fill)) g.FillPath(b, p);
-            using (Pen e = P(PanelEdge, 2)) g.DrawPath(e, p);
-        }
+        PanelPlate(g, x, y, w, h, fill);
         foreach (PointF s in new PointF[] { new PointF(x + 14, y + 14), new PointF(x + w - 14, y + 14), new PointF(x + 14, y + h - 14), new PointF(x + w - 14, y + h - 14) })
         {
             using (SolidBrush b = Br(Color.FromArgb(255, 30, 34, 40))) g.FillEllipse(b, s.X - 6, s.Y - 6, 12, 12);
             using (Pen p = P(Color.FromArgb(255, 110, 120, 136), 1.5f)) { g.DrawEllipse(p, s.X - 6, s.Y - 6, 12, 12); g.DrawLine(p, s.X - 4, s.Y, s.X + 4, s.Y); }
+        }
+    }
+
+    // a panel's plate, without the screws
+    static void PanelPlate(Graphics g, float x, float y, float w, float h, Color fill)
+    {
+        using (GraphicsPath p = Rounded(x, y, w, h, 10))
+        {
+            using (SolidBrush b = Br(fill)) g.FillPath(b, p);
+            using (Pen e = P(PanelEdge, 2)) g.DrawPath(e, p);
         }
     }
 
@@ -5437,73 +5574,19 @@ static partial class A320Art
             Lcd(g, x - ENGM_S / 2, ENGM_Y - ENGM_S / 2, ENGM_S, ENGM_S);
         }
 
-        // thrust lever scale: 0 at the REV FULL stop, 45 at the CL detent
-        for (int t = 0; t <= 45; t++)
-        {
-            float y = THR_REV_Y + (ThrY(25) - THR_REV_Y) * t / 45f;
-            bool five = t % 5 == 0;
-            Line(g, Engrave, 1.5f, 296 - (five ? 8 : 0), y, 306, y);
-            Line(g, Engrave, 1.5f, 334, y, 344 + (five ? 8 : 0), y);
-            if (five) Text(g, t.ToString(), 320, y, 15, Engrave, 1);
-        }
-        SlotRect(g, THR_LX, 44, S1_Y + S1_H - 8, 64);
-        SlotRect(g, THR_RX, 44, S1_Y + S1_H - 8, 64);
-        foreach (int side in new int[] { -1, 1 })
-        {
-            float slot = side < 0 ? THR_LX : THR_RX;
-            float tx = slot + side * 74;          // detent labels
-            float ax = slot + side * 40;          // detent arrows
-            int al = side < 0 ? 2 : 0;
-            float lx = side < 0 ? tx + 8 : tx - 8;
-            Text(g, "TO", lx, ThrY(45) - 8, 14, Engrave, al); Text(g, "GA", lx, ThrY(45) + 7, 14, Engrave, al);
-            Text(g, "FLX", lx, ThrY(35) - 8, 14, Engrave, al); Text(g, "MCT", lx, ThrY(35) + 7, 14, Engrave, al);
-            Text(g, "CL", lx, ThrY(25), 15, Engrave, al);
-            Text(g, "0", lx, ThrY(0), 16, Engrave, al);
-            foreach (int d in new int[] { 45, 35, 25, 0 })
-                Tri(g, Engrave, ax, ThrY(d), ax + side * 9, ThrY(d) - 6, ax + side * 9, ThrY(d) + 6);
-            // A/THR range bracket, from the 0 detent up to FLX
-            float bx = slot + side * 54;
-            Line(g, Engrave, 1.5f, bx, ThrY(35), bx, ThrY(0));
-            Line(g, Engrave, 1.5f, bx, ThrY(35), bx - side * 6, ThrY(35));
-            Line(g, Engrave, 1.5f, bx, ThrY(0), bx - side * 6, ThrY(0));
-            string[] ath = { "A", "/", "T", "H", "R" };
-            for (int i = 0; i < ath.Length; i++) Text(g, ath[i], bx + side * 14, ThrY(21) + i * 15, 14, Engrave, 1);
-            // reverse zone
-            float rx = side < 0 ? slot - 76 : slot + 40, ry = ThrY(0) + 10;
-            using (Pen p = P(RevRed, 2)) g.DrawRectangle(p, rx, ry, 36, 58);
-            for (int i = 0; i < 5; i++) Line(g, RevRed, 2, rx + 2, ry + 8 + i * 11, rx + 18, ry + 2 + i * 11);
-            Text(g, "R", rx + 26, ry + 12, 13, RevRed, 1); Text(g, "E", rx + 26, ry + 28, 13, RevRed, 1); Text(g, "V", rx + 26, ry + 44, 13, RevRed, 1);
-            Text(g, "FULL", rx + 18, ry + 68, 12, RevRed, 1);
-        }
-        Text(g, "1", THR_LX, 28, 15, Engrave, 1);
-        Text(g, "2", THR_RX, 28, 15, Engrave, 1);
-        // pitch trim wheels and THS scales on both sides
-        TrimWheelAndScale(g, -1);
-        TrimWheelAndScale(g, 1);
+        ThrustBase(g, Pedestal.A320Shape);
 
         // ===== section 2: rudder trim, parking brake (left) | speed brake + flaps (right)
         PanelBox(g, 8, S2_Y, 624, S2_H, Panel);
         Line(g, PanelEdge, 2, 320, S2_Y + 12, 320, S2_Y + S2_H - 12);
-        Text(g, "RUD TRIM", 164, S2_Y + 22, 18, Engrave, 1);
-        Lcd(g, RUD_X - 62, RUD_Y, 124, 48);
-        // the knob's seat, ticks at its rest and at either turn, NOSE L / NOSE R on its sides
-        using (SolidBrush s = Br(Color.FromArgb(255, 24, 26, 30))) g.FillEllipse(s, RK_X - RK_R, RK_Y - RK_R, 2 * RK_R, 2 * RK_R);
-        using (Pen e = P(PanelEdge, 1.5f)) g.DrawEllipse(e, RK_X - RK_R, RK_Y - RK_R, 2 * RK_R, 2 * RK_R);
-        foreach (float a in new[] { -RK_TURN, 0, RK_TURN }) RadTick(g, a == 0 ? White : Engrave, 2, RK_X, RK_Y, a, RK_R + 2, RK_R + 7);
-        Text(g, "NOSE", RK_X - 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "L", RK_X - 50, RUD_Y + 32, 12, Engrave, 1);
-        Text(g, "NOSE", RK_X + 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "R", RK_X + 50, RUD_Y + 32, 12, Engrave, 1);
+        RudTrimBase(g);
         Line(g, Engrave, 1.5f, 28, RUD_Y + 60, 300, RUD_Y + 60);
         // XPDR, the transponder code window (Pedestal writes the code), right of the parking brake and over
         // TRAFFIC; the parking brake's legend above its dial
         Text(g, "XPDR", Pedestal.XP_X, Pedestal.XP_Y - 12, 15, Engrave, 1);
         Lcd(g, Pedestal.XP_X - Pedestal.XP_W / 2, Pedestal.XP_Y, Pedestal.XP_W, Pedestal.XP_H);
         Text(g, "PARKING BRK", PB_X + 12, RUD_Y + 82, 18, Engrave, 1);
-        // dial: OFF at 0 deg (up), ON at 90 deg (right)
-        ArcDeg(g, Engrave, 2, PB_X, PB_Y, PB_DIAL_R, 0, 90);
-        RadTick(g, White, 4, PB_X, PB_Y, 0, PB_DIAL_R - 6, PB_DIAL_R + 10);
-        RadTick(g, White, 4, PB_X, PB_Y, 90, PB_DIAL_R - 6, PB_DIAL_R + 10);
-        Text(g, "OFF", PB_X - 10, PB_Y - PB_DIAL_R - 4, 16, White, 2);
-        Text(g, "ON", PB_X + PB_DIAL_R + 4, PB_Y + 20, 16, White, 0);
+        ParkDial(g);
         // TCAS TRAFFIC: the selector's seat, a tick and legend per position
         SelectorSeat(g, Pedestal.TFC_X, Pedestal.TFC_Y, Pedestal.TfcAngles, Pedestal.TfcLabels);
 
@@ -5556,6 +5639,92 @@ static partial class A320Art
             Text(g, "STBY NAV", xm, y, 12, Engrave, 1);
         }
 
+        GearBase(g);
+        Save(g, b, "ped_base");
+    }
+
+    // the thrust levers' scale, slots and legends, and the pitch trim wheels
+    static void ThrustBase(Graphics g, Pedestal.ThrustShape shape)
+    {
+        float dx = shape.LeversDx, mid = 320 + dx;
+        // thrust lever scale: 0 at the REV FULL stop, 45 at the CL detent
+        for (int t = 0; t <= 45; t++)
+        {
+            float y = shape.Rev + (shape.Y(25) - shape.Rev) * t / 45f;
+            bool five = t % 5 == 0;
+            Line(g, Engrave, 1.5f, mid - 24 - (five ? 8 : 0), y, mid - 14, y);
+            Line(g, Engrave, 1.5f, mid + 14, y, mid + 24 + (five ? 8 : 0), y);
+            if (five) Text(g, t.ToString(), mid, y, 15, Engrave, 1);
+        }
+        SlotRect(g, THR_LX + dx, 44, shape.Bottom, 64);
+        SlotRect(g, THR_RX + dx, 44, shape.Bottom, 64);
+        foreach (int side in shape.Both ? new int[] { -1, 1 } : new int[] { -1 })
+        {
+            float slot = side < 0 ? THR_LX - shape.NamesDx : THR_RX + shape.NamesDx;
+            float tx = slot + side * 74;          // detent labels
+            float ax = slot + side * 40;          // detent arrows
+            int al = side < 0 ? 2 : 0;
+            float lx = side < 0 ? tx + 8 : tx - 8;
+            Text(g, "TO", lx, shape.Y(45) - 8, 14, Engrave, al); Text(g, "GA", lx, shape.Y(45) + 7, 14, Engrave, al);
+            Text(g, "FLX", lx, shape.Y(35) - 8, 14, Engrave, al); Text(g, "MCT", lx, shape.Y(35) + 7, 14, Engrave, al);
+            Text(g, "CL", lx, shape.Y(25), 15, Engrave, al);
+            Text(g, "0", lx, shape.Y(0), 16, Engrave, al);
+            foreach (int d in new int[] { 45, 35, 25, 0 })
+                Tri(g, Engrave, ax, shape.Y(d), ax + side * 9, shape.Y(d) - 6, ax + side * 9, shape.Y(d) + 6);
+            // A/THR range bracket, from the 0 detent up to FLX
+            float bx = slot + side * 54;
+            Line(g, Engrave, 1.5f, bx, shape.Y(35), bx, shape.Y(0));
+            Line(g, Engrave, 1.5f, bx, shape.Y(35), bx - side * 6, shape.Y(35));
+            Line(g, Engrave, 1.5f, bx, shape.Y(0), bx - side * 6, shape.Y(0));
+            string[] ath = { "A", "/", "T", "H", "R" };
+            for (int i = 0; i < ath.Length; i++) Text(g, ath[i], bx + side * 14, shape.Y(21) + i * 15, 14, Engrave, 1);
+            // reverse zone
+            float rx = side < 0 ? slot - 76 : slot + 40, ry = shape.Y(0) + 10;
+            using (Pen p = P(RevRed, 2)) g.DrawRectangle(p, rx, ry, 36, 58);
+            for (int i = 0; i < 5; i++) Line(g, RevRed, 2, rx + 2, ry + 8 + i * 11, rx + 18, ry + 2 + i * 11);
+            Text(g, "R", rx + 26, ry + 12, 13, RevRed, 1); Text(g, "E", rx + 26, ry + 28, 13, RevRed, 1); Text(g, "V", rx + 26, ry + 44, 13, RevRed, 1);
+            Text(g, "FULL", rx + 18, ry + 68, 12, RevRed, 1);
+        }
+        Text(g, "1", THR_LX + dx, 28, 15, Engrave, 1);
+        Text(g, "2", THR_RX + dx, 28, 15, Engrave, 1);
+        // pitch trim wheels and THS scales
+        TrimWheelAndScale(g, -1, shape);
+        if (shape.Both) TrimWheelAndScale(g, 1, shape);
+    }
+
+    // the rudder trim's window and its knob's seat
+    static void RudTrimBase(Graphics g)
+    {
+        Text(g, "RUD TRIM", 164, S2_Y + 22, 18, Engrave, 1);
+        Lcd(g, RUD_X - 62, RUD_Y, 124, 48);
+        // NOSE L / NOSE R on the knob's sides
+        RudSeat(g);
+        Text(g, "NOSE", RK_X - 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "L", RK_X - 50, RUD_Y + 32, 12, Engrave, 1);
+        Text(g, "NOSE", RK_X + 50, RUD_Y + 16, 12, Engrave, 1); Text(g, "R", RK_X + 50, RUD_Y + 32, 12, Engrave, 1);
+    }
+
+    // the rudder trim knob's seat, ticks at its rest and at either turn
+    static void RudSeat(Graphics g)
+    {
+        using (SolidBrush s = Br(Color.FromArgb(255, 24, 26, 30))) g.FillEllipse(s, RK_X - RK_R, RK_Y - RK_R, 2 * RK_R, 2 * RK_R);
+        using (Pen e = P(PanelEdge, 1.5f)) g.DrawEllipse(e, RK_X - RK_R, RK_Y - RK_R, 2 * RK_R, 2 * RK_R);
+        foreach (float a in new[] { -RK_TURN, 0, RK_TURN }) RadTick(g, a == 0 ? White : Engrave, 2, RK_X, RK_Y, a, RK_R + 2, RK_R + 7);
+    }
+
+    // the parking brake's dial
+    static void ParkDial(Graphics g)
+    {
+        // dial: OFF at 0 deg (up), ON at 90 deg (right)
+        ArcDeg(g, Engrave, 2, PB_X, PB_Y, PB_DIAL_R, 0, 90);
+        RadTick(g, White, 4, PB_X, PB_Y, 0, PB_DIAL_R - 6, PB_DIAL_R + 10);
+        RadTick(g, White, 4, PB_X, PB_Y, 90, PB_DIAL_R - 6, PB_DIAL_R + 10);
+        Text(g, "OFF", PB_X - 10, PB_Y - PB_DIAL_R - 4, 16, White, 2);
+        Text(g, "ON", PB_X + PB_DIAL_R + 4, PB_Y + 20, 16, White, 0);
+    }
+
+    // landing gear, autobrake, BRK FAN, A/SKID and the brake pressure gauge
+    static void GearBase(Graphics g)
+    {
         Text(g, "LDG GEAR", GearX[1], S3_Y + 22, 18, Engrave, 1);
         foreach (float cx in GearX) Lcd(g, cx - LG_W / 2, LG_Y, LG_W, LG_H);
         Text(g, "AUTO BRK", GearX[1], LG_Y + LG_H + 14, 18, Engrave, 1);
@@ -5603,7 +5772,6 @@ static partial class A320Art
         }
         Text(g, "BRAKES", BG_X, BG_Y + 20, 9, White, 1);
         Text(g, "PSI x1000", BG_X, BG_Y + BG_R + 9, 10, Engrave, 1);
-        Save(g, b, "ped_base");
     }
 
     static void HandleBody(Graphics g, float w, float h, Color body, Color stripe)
@@ -5820,25 +5988,35 @@ static partial class A320Art
         Text(g, "EXT LT", w / 2, Overhead.EXT_Y + 18, OvhdHead, Engrave, 1);
         Text(g, "INT LT", w / 2, Overhead.INT_Y + 18, OvhdHead, Engrave, 1);
         Text(g, "ECAM", w / 2, Overhead.ECP_Y + 18, OvhdHead, Engrave, 1);
-        foreach (Overhead.Sw s in Overhead.Switches)
-        {
-            string[] title = s.Title.Split('|');
-            float top = s.Y - Overhead.LEVER_DY;
-            for (int i = 0; i < title.Length; i++) Text(g, title[i], s.Cx, top + (title.Length == 1 ? 11 : 5 + 14.5f * i), OvhdTitle, Engrave, 1);
-            // the bezel, and a tick from it to each position's name
-            float r = Overhead.BEZEL_R;
-            using (SolidBrush f = Br(Color.FromArgb(255, 14, 16, 20))) g.FillEllipse(f, s.X - r, s.Y - r, 2 * r, 2 * r);
-            using (Pen p = P(PanelEdge, 1.5f)) g.DrawEllipse(p, s.X - r, s.Y - r, 2 * r, 2 * r);
-            using (Pen p = P(Color.FromArgb(255, 34, 38, 44), 1)) g.DrawEllipse(p, s.X - r + 3.5f, s.Y - r + 3.5f, 2 * r - 7, 2 * r - 7);
-            for (int i = 0; i < s.Pos.Length; i++)
-            {
-                float y = Overhead.PosY(s, i);
-                if (s.Kind == Overhead.Kind.Land) { if (s.Cx == Overhead.C0) Text(g, s.Pos[i], (Overhead.C0 + Overhead.C1) / 2, y, OvhdPos, Engrave, 1); continue; }
-                Line(g, Engrave, 1.2f, s.X + r + 2, y, s.X + r + 6, y);
-                Text(g, s.Pos[i], s.X + r + 8, y, OvhdPos, Engrave, 0);
-            }
-        }
+        foreach (Overhead.Sw s in Overhead.Switches) SwitchBase(g, s);
         Save(g, b, "ovhd_base");
+    }
+
+    // a switch's title, its bezel and its positions' names
+    static void SwitchBase(Graphics g, Overhead.Sw s)
+    {
+        string[] title = s.Title.Split('|');
+        float top = s.Y - Overhead.LEVER_DY;
+        for (int i = 0; i < title.Length; i++) Text(g, title[i], s.Cx, top + (title.Length == 1 ? 11 : 5 + 14.5f * i), OvhdTitle, Engrave, 1);
+        SwitchSeat(g, s, s.Kind == Overhead.Kind.Land);
+    }
+
+    // the bezel and the positions' names, beside it or between the two LAND switches
+    static void SwitchSeat(Graphics g, Overhead.Sw s, bool between)
+    {
+        // the bezel, and a tick from it to each position's name
+        float r = Overhead.BEZEL_R;
+        using (SolidBrush f = Br(Color.FromArgb(255, 14, 16, 20))) g.FillEllipse(f, s.X - r, s.Y - r, 2 * r, 2 * r);
+        using (Pen p = P(PanelEdge, 1.5f)) g.DrawEllipse(p, s.X - r, s.Y - r, 2 * r, 2 * r);
+        using (Pen p = P(Color.FromArgb(255, 34, 38, 44), 1)) g.DrawEllipse(p, s.X - r + 3.5f, s.Y - r + 3.5f, 2 * r - 7, 2 * r - 7);
+        for (int i = 0; i < s.Pos.Length; i++)
+        {
+            float y = Overhead.PosY(s, i);
+            if (between) { if (s.Cx == Overhead.C0) Text(g, s.Pos[i], (Overhead.C0 + Overhead.C1) / 2, y, OvhdPos, Engrave, 1); continue; }
+            float x = s.X + r + (s.Kind == Overhead.Kind.Land ? 4 : 0);      // clear of the wide lever
+            Line(g, Engrave, 1.2f, x + 2, y, x + 6, y);
+            Text(g, s.Pos[i], x + 8, y, OvhdPos, Engrave, 0);
+        }
     }
 
     // an ECAM key: a dark key in a light rim, its legend low (under the bars of a page key) or in the middle;
@@ -8765,6 +8943,895 @@ class A380Form : PanelWindow
             wheelTla = sent;
             since = 0;
         }
+    }
+
+    // ---------------------------------------------------------------- settings
+    // until it has its own, the window opens where the A320's was
+    void LoadSettings()
+    {
+        Rectangle b = new Rectangle(100, 100, 1440, 850);
+        string at = Settings.Get(Keys_ + "bounds") ?? Settings.Get("bounds"), full = Settings.Get(Keys_ + "fullscreen") ?? Settings.Get("fullscreen");
+        if (at != null)
+        {
+            string[] n = at.Split(',');
+            int x, y, w, h;
+            if (n.Length == 4 && int.TryParse(n[0], out x) && int.TryParse(n[1], out y) && int.TryParse(n[2], out w) && int.TryParse(n[3], out h))
+            {
+                Rectangle r = new Rectangle(x, y, w, h);
+                if (OnScreen(r)) b = r;
+            }
+        }
+        Bounds = b;
+        normalBounds = b;
+        if (full == "1") Load += delegate { SetFullScreen(true); };
+    }
+
+    void SaveSettings()
+    {
+        Rectangle b = fullScreen ? normalBounds : (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        Settings.Set(Keys_ + "bounds", b.X + "," + b.Y + "," + b.Width + "," + b.Height, Keys_ + "fullscreen", fullScreen ? "1" : "0");
+    }
+}
+
+// ========================================================================================= a320v2
+// The A320v2's panel: another layout of the A320's controls for the same aircraft, the FlyByWire A32NX. The displays are
+// on the left (2 x 2), as in the A320's four-display layout; on the right everything has one fixed place, top to bottom:
+//   lights          EXT LT and INT LT in one row (Overhead's switches)
+//   RMP 1           ACTIVE, STBY, the transfer key, VHF 1 .. 3 | the ECAM control panel as in the cockpit, with CLR, STS
+//                   and RCL | landing gear, autobrake, brakes
+//   thrust levers   with the detents' names and the pitch trim on their left only, between the speed brake and the flaps
+//   weather radar   (under the speed brake) | parking brake | ENG 1, ENG MODE, ENG 2 over the rudder trim | ATC and TCAS
+// What the A320's panel has too is worked by the same code (Pedestal, Overhead): a point here is turned into its units
+// (ToPed, ToSwitch), and its parts are drawn through a painter shifted and scaled to their place here (Sub). A320v2 has
+// the places, and the controls that only this panel has:
+//   selectors (Dials)  the weather radar's, the ATC's and the TCAS's, each the L variable that the cockpit's own one
+//                   sets: dragged left or right, a click on a position's name, or a position a notch of the wheel.
+//                   The A32NX reads the ATC and TCAS ones; the radar's only move the cockpit's switches
+//   IDENT           XPNDR_IDENT_ON
+//   ECAM keys       Sim.AppEcp, as the strip's; EMER CANC under its guard
+// The art that does not move is v2_base (A320Art.V2Base), drawn from the same places.
+static class A320v2
+{
+    public const float W = 1920, H = 1080, DISP = 1080;         // the displays take the square on the left
+    // tops of the rows, and the places of the parts taken over from the A320's panel: PX, PY there are at X, Y here
+    public const float ROW2 = 138, ROW3 = 394, ROW4 = 839, SIDE = 762;       // SIDE: under the speed brake and the flaps
+    public sealed class Place
+    {
+        public readonly float PX, PY, X, Y, S;
+        public Place(float px, float py, float x, float y, float s) { PX = px; PY = py; X = x; Y = y; S = s; }
+        public PointF Back(PointF p) { return new PointF(PX + (p.X - X) / S, PY + (p.Y - Y) / S); }
+    }
+    public static readonly Place Thrust = new Place(8, 8, 1256, ROW3, 592 / 624f), Gear = new Place(326, 822, 1624, 144, 0.95f),
+        Rud = new Place(242, 604, 1563, 1023, 0.98f), Park = new Place(72, 760, 1291, 972, 0.95f), Mode = new Place(320, 72, 1510, 903, 74 / 84f);
+    public static readonly Pedestal.ThrustShape Shape = new Pedestal.ThrustShape(346, 6.34f, 437, 461, 40, 441, 240, false, 11, 5);
+    public const float SYNC_Y = 70, ATHR_Y = 112;       // the lamps, in Thrust's units
+    // the columns: the left one (speed brake, radar), the thrust levers', the right one (flaps, the ATC's arm); the boxes
+    // under the thrust levers: parking brake, ENG with the rudder trim, ATC
+    public const float COL1 = 1088, COL1_W = 154, COL2 = 1250, COL2_W = 479, COL3 = 1737, COL3_W = 175,
+        PARK_X = 1250, PARK_W = 136, ENG_X = 1394, ENG_W = 232, ATC_X = 1634;
+    // speed brake and flaps: their slots' x, the first position's y and the travel; the ARMED light
+    public const float SB_X = 1160, FL_X = 1838, SLOT_Y = 476, SLOT_LEN = 246, ARM_X = 1095, ARM_Y = SLOT_Y + 22, ARM_W = 30, ARM_H = 176;
+    const float PedLen = 172, PedSlotY = 598, PedSbX = 398, PedFlX = 584;        // the A320 panel's (Pedestal)
+    // ENG 1 / 2: centre x, top, size (one word: ON or OFF); the line under them; the rudder trim's window
+    public const float ENG1_X = 1424, ENG2_X = 1596, ENG_Y = 924, LAMP_W = 46, LAMP_H = 27, ENG_LINE = 970,
+        RUD_X = 1407, RUD_Y = 1004, RUD_W = 88, RUD_H = 38;
+    // RMP: the windows' left, tops and size, the transfer key's centre, the VHF keys'
+    public const float RW_X = 1111, RW_ACT = 168, RW_STBY = 256, RW_W = 140, RW_H = 44, SWAP_X = 1206, SWAP_Y = 233, SWAP_S = 0.8f,
+        VHF_X = 1123, VHF_DX = 58, VHF_Y = 344, VHF_W = 54;
+    // the transponder's window; IDENT's centre and radius
+    public const float XP_X = 1778, XP_Y = SIDE + 28, XP_W = 94, XP_H = 34, ID_X = 1674, ID_Y = 943, ID_R = 9;
+
+    // The lights: Overhead's switches at SW_S, their pivots at SW_Y; the two LAND switches are one here, which shows the left
+    // one's position and moves both.
+    public const float SW_S = 1.1f, SW_Y = 92;
+    public sealed class Light
+    {
+        public readonly int I, Also;            // the switch (Overhead.Switches), and the one that moves with it or -1
+        public readonly string Title;
+        public readonly float Cx, Left, Right;  // the title's centre; the cell
+        public readonly Place Place;
+        public Light(string key, float cx, float left, float right, float dx = 17, string title = null, string also = null)
+        {
+            I = Find(key); Also = also == null ? -1 : Find(also);
+            Overhead.Sw s = Overhead.Switches[I];
+            Title = title ?? s.Title; Cx = cx; Left = left; Right = right;
+            Place = new Place(s.X, s.Y, cx - dx, SW_Y, SW_S);
+        }
+        static int Find(string key) { return Array.FindIndex(Overhead.Switches, s => s.Key == key); }
+    }
+    public static readonly Light[] Lights = {
+        new Light("STROBE", 1130, 1090, 1171), new Light("BEACON", 1212, 1171, 1253), new Light("WING", 1294, 1253, 1337),
+        new Light("NAV_LOGO", 1382, 1337, 1427), new Light("RWY_TURNOFF", 1474, 1427, 1520), new Light("LAND_L", 1578, 1520, 1634, 33, "LAND", "LAND_R"),
+        new Light("NOSE", 1676, 1634, 1718), new Light("SEAT_BELTS", 1772, 1730, 1815), new Light("NO_PED", 1862, 1815, 1910) };
+
+    // the ECAM keys: Overhead's own (images and names) and CLR, STS, RCL, where the cockpit's panel has them
+    public const float KEY_W = 48, KEY_H = 45;
+    static Overhead.Key K(string id, string label, string light, int col, int row) { return new Overhead.Key(id, label, light, 1317 + col * 52, ROW2 + 54 + row * 51); }
+    public static readonly Overhead.Key[] Keys = {
+        K("TO_CONFIG", "T.O|CONFIG", null, 1, 0), K("EMER_CANC", "EMER|CANC", null, 4, 0),
+        K("ENG", "ENG", "ENG", 0, 1), K("BLEED", "BLEED", "BLEED", 1, 1), K("PRESS", "PRESS", "PRESS", 2, 1),
+        K("ELEC", "ELEC", "ELEC", 3, 1), K("HYD", "HYD", "HYD", 4, 1), K("FUEL", "FUEL", "FUEL", 5, 1),
+        K("APU", "APU", "APU", 0, 2), K("COND", "COND", "COND", 1, 2), K("DOOR", "DOOR", "DOOR", 2, 2),
+        K("WHEEL", "WHEEL", "BRAKES", 3, 2), K("FCTL", "F CTL", "FLT_CTL", 4, 2), K("ALL", "ALL", null, 5, 2),
+        K("CLR", "CLR", "CLR_1", 0, 3), K("STS", "STS", "STS", 2, 3), K("RCL", "RCL", null, 3, 3), K("CLR", "CLR", "CLR_2", 5, 3) };
+
+    // a selector: a knob with a name at each position's angle, or a toggle that lies to the left or right (Angles null)
+    public sealed class Dial
+    {
+        public readonly string Value, Var, Title;      // the value it shows, the L variable it sets
+        public readonly float X, Y, S, TitleDy;        // its centre and scale; its title, that far under it (in its own units)
+        public readonly float[] Angles;
+        public readonly string[] Names;
+        public Dial(string value, string var, string title, float titleDy, float x, float y, float s, float[] angles, params string[] names)
+        { Value = value; Var = var; Title = title; TitleDy = titleDy; X = x; Y = y; S = s; Angles = angles; Names = names; }
+    }
+    public const float KNOB_R = 18, TOGGLE_R = 11;       // in a selector's own units
+    const float WXR = 1165, WXR_S = 1.16f, ATC_S = 1.12f, TCAS_S = 1.14f;
+    static readonly float[] Two = { -70, 70 }, Three = { -70, 0, 70 };
+    public static readonly Dial[] Dials = {
+        new Dial("WXR_SCAN", Sim.WxrScanVar, "MULTISCAN", -19, WXR, 803, WXR_S, null, "MAN", "AUTO"),
+        new Dial("WXR_GCS", Sim.WxrGcsVar, "GCS", -19, WXR, 855, WXR_S, null, "OFF", "AUTO"),
+        new Dial("WXR_MODE", Sim.WxrModeVar, "MODE", -42, WXR, 935, WXR_S, new float[] { -80, -32, 32, 80 }, "WX", "WX+T", "TURB", "MAP"),
+        new Dial("WXR_SYS", Sim.WxrSysVar, "SYS", -19, WXR, 996, WXR_S, null, "1", "OFF", "2"),
+        new Dial("WXR_PWS", Sim.WxrPwsVar, "PWS", -18, WXR, 1054, WXR_S, null, "OFF", "AUTO"),
+        new Dial("ATC_MODE", Sim.AtcModeVar, "MODE", 30, 1704, 890, ATC_S, Three, "STBY", "AUTO", "ON"),
+        new Dial("ATC_SYS", Sim.AtcSysVar, "SYS", 30, 1826, 930, ATC_S, Two, "1", "2"),
+        new Dial("ATC_ALT", Sim.AtcAltVar, "ALT RPTG", 30, 1826, 865, ATC_S, Two, "OFF", "ON"),
+        new Dial("TCAS_TFC", Sim.TcasTfcVar, "", 0, 1704, 1040, TCAS_S, Pedestal.TfcAngles, Pedestal.TfcLabels),
+        new Dial("TCAS_MODE", Sim.TcasModeVar, "", 0, 1839, 1040, TCAS_S, Three, "STBY", "TA", "TA/RA"),
+    };
+
+    static readonly Color Amber = Color.FromArgb(0xFF, 0xB0, 0x20), Bad = Color.FromArgb(0xFF, 0x30, 0x30), Cyan = Color.FromArgb(0x20, 0xCE, 0xFF),
+        Green = Color.FromArgb(0x3A, 0xE8, 0x54), DarkGreen = Color.FromArgb(0x24, 0x30, 0x24), Off = Color.FromArgb(226, 232, 238), Lit = Color.FromArgb(255, 226, 170),
+        Held = Color.FromArgb(90, 255, 255, 255);
+
+    // ---------------------------------------------------------------- what is under a point
+    public enum Kind { None, Ped, Switch, Key, Dial, Ident }
+    public struct Hit
+    {
+        public Kind Kind;
+        public int I;                    // the light switch, key or dial
+        public Pedestal.Ctl Ctl;         // Ped: which of the A320 panel's controls
+        public Hit(Kind kind, int i) { Kind = kind; I = i; Ctl = Pedestal.Ctl.None; }
+        public Hit(Pedestal.Ctl c) { Kind = c == Pedestal.Ctl.None ? Kind.None : Kind.Ped; I = 0; Ctl = c; }
+        public bool Same(Hit o) { return o.Kind == Kind && o.I == I && o.Ctl == Ctl; }
+    }
+
+    static bool In(PointF p, float x, float y, float w, float h) { return p.X >= x && p.X <= x + w && p.Y >= y && p.Y <= y + h; }
+    static double Num(Dictionary<string, object> v, string key)
+    {
+        object o;
+        if (v == null || !v.TryGetValue(key, out o) || !(o is double)) return 0;
+        return double.IsNaN((double)o) ? 0 : (double)o;
+    }
+    static double Brake(Dictionary<string, object> v) { return Pedestal.Clamp(Num(v, "SPLR_HANDLE"), 0, 1); }
+    // the levers' y; armed, the speed brake stands a little above RET
+    static float BrakeY(double h, bool armed) { return (float)(SLOT_Y + h * SLOT_LEN - (armed && h < 0.05 ? 8 : 0)); }
+    static float FlapsY(double at) { return (float)(SLOT_Y + Pedestal.Clamp(Math.Round(at), 0, 4) * SLOT_LEN / 4); }
+
+    public static Hit At(PointF p, Dictionary<string, object> v)
+    {
+        if (p.X < DISP) return new Hit();
+        for (int i = 0; i < Lights.Length; i++)
+            if (p.X >= Lights[i].Left && p.X < Lights[i].Right && Math.Abs(p.Y - SW_Y) <= 36) return new Hit(Kind.Switch, i);
+        for (int i = 0; i < Keys.Length; i++)
+        {
+            float up = Keys[i].Id == "EMER_CANC" && CoverOpen ? 17 : 0;
+            if (In(p, Keys[i].X - KEY_W / 2 - 1.5f, Keys[i].Y - KEY_H / 2 - 1.5f - up, KEY_W + 3, KEY_H + 3 + up)) return new Hit(Kind.Key, i);
+        }
+        for (int i = 0; i < Dials.Length; i++) if (NameAt(Dials[i], p) > -2) return new Hit(Kind.Dial, i);
+        if (In(p, ID_X - ID_R - 4, ID_Y - ID_R - 3, 82, 2 * ID_R + 6)) return new Hit(Kind.Ident, 0);
+        return new Hit(PedAt(p, v));
+    }
+
+    static Pedestal.Ctl PedAt(PointF p, Dictionary<string, object> v)
+    {
+        int kind = (int)Math.Round(Num(v, "RMP_KIND"));
+        if (In(p, RW_X, RW_ACT, RW_W, RW_H)) return kind == 0 ? Pedestal.Ctl.ComAct : Pedestal.Ctl.None;
+        if (In(p, RW_X, RW_STBY, RW_W, RW_H)) return kind != 3 ? Pedestal.Ctl.ComStby : Pedestal.Ctl.None;
+        if (In(p, SWAP_X - 21, SWAP_Y - 15, 42, 30)) return Pedestal.Ctl.ComSwap;
+        for (int i = 0; i < 3; i++) if (In(p, VHF_X + i * VHF_DX - VHF_W / 2 - 1, VHF_Y - 16, VHF_W + 2, 32)) return Pedestal.Ctl.RmpVhf1 + i;
+        if (In(p, 1620, ROW2, 292, 248)) return Pedestal.HitTest(2, Gear.Back(p), v);
+        if (In(p, XP_X - 3, XP_Y - 3, XP_W + 6, XP_H + 6)) return Pedestal.Ctl.Xpdr;
+        if (In(p, COL2, ROW3, COL2_W, ROW4 - 8 - ROW3))
+        {
+            PointF q = Thrust.Back(p);
+            if (In(q, 10, Shape.TrimTop, 102, Shape.TrimBot - Shape.TrimTop)) return Pedestal.Ctl.TrimL;
+            q.X -= Shape.LeversDx;
+            if (Math.Abs(q.X - 214) <= 60 && Math.Abs(q.Y - Shape.Y(Num(v, "TLA_1"))) <= 24) return Pedestal.Ctl.Thrust1;
+            if (Math.Abs(q.X - 426) <= 60 && Math.Abs(q.Y - Shape.Y(Num(v, "TLA_2"))) <= 24) return Pedestal.Ctl.Thrust2;
+            if (In(q, 280, SYNC_Y - 4, 80, 32)) return Pedestal.Ctl.SyncLamp;
+            if (In(q, 280, ATHR_Y - 4, 80, 32)) return Pedestal.Ctl.AthrLamp;
+            return Pedestal.Ctl.None;
+        }
+        if (In(p, ENG_X, ROW4, ENG_W, ENG_LINE - ROW4))
+        {
+            if (Math.Abs(p.X - ENG1_X) <= LAMP_W / 2 + 4 && In(p, p.X, ENG_Y - 4, 0, LAMP_H + 8)) return Pedestal.Ctl.Master1;
+            if (Math.Abs(p.X - ENG2_X) <= LAMP_W / 2 + 4 && In(p, p.X, ENG_Y - 4, 0, LAMP_H + 8)) return Pedestal.Ctl.Master2;
+            return Pedestal.Dist(p, Mode.X, Mode.Y) <= 41 ? Pedestal.Ctl.ModeKnob : Pedestal.Ctl.None;
+        }
+        if (In(p, ENG_X, ENG_LINE, ENG_W, 1072 - ENG_LINE))
+        {
+            if (In(p, RUD_X - 3, RUD_Y - 3, RUD_W + 6, RUD_H + 6)) return Pedestal.Ctl.RudderTrim;
+            // the knob, and NOSE L and NOSE R beside it
+            return Math.Abs(p.X - Rud.X) <= 62 && Math.Abs(p.Y - Rud.Y - 6) <= 42 ? Pedestal.Ctl.RudKnob : Pedestal.Ctl.None;
+        }
+        if (In(p, PARK_X, ROW4, PARK_W, 1072 - ROW4)) return Pedestal.Dist(Park.Back(p), 72, 760) <= 66 ? Pedestal.Ctl.ParkBrake : Pedestal.Ctl.None;
+        double h = Brake(v);
+        bool armed = Num(v, "SPLR_ARMED") > 0.5;
+        if (Math.Abs(p.X - SB_X) <= 43 && Math.Abs(p.Y - BrakeY(h, armed)) <= 20) return Pedestal.Ctl.SpeedBrake;
+        if (h < 0.05 && In(p, ARM_X - 3, ARM_Y - 3, ARM_W + 6, ARM_H + 6)) return Pedestal.Ctl.SbArmed;    // the ARMED light, with the lever at RET
+        if (Math.Abs(p.X - FL_X) <= 48 && Math.Abs(p.Y - FlapsY(Num(v, "FLAPS_HANDLE"))) <= 21) return Pedestal.Ctl.Flaps;
+        return Pedestal.Ctl.None;
+    }
+
+    // p in the units Pedestal works control c in
+    static PointF ToPed(Pedestal.Ctl c, PointF p)
+    {
+        switch (c)
+        {
+            case Pedestal.Ctl.Thrust1: case Pedestal.Ctl.Thrust2: { PointF q = Thrust.Back(p); return new PointF(q.X, Shape.ToA320(q.Y)); }
+            case Pedestal.Ctl.TrimL: return Thrust.Back(p);
+            case Pedestal.Ctl.ModeKnob: return Mode.Back(p);
+            case Pedestal.Ctl.RudderTrim: case Pedestal.Ctl.RudKnob: return Rud.Back(p);
+            case Pedestal.Ctl.ParkBrake: return Park.Back(p);
+            case Pedestal.Ctl.SpeedBrake: return new PointF(PedSbX + p.X - SB_X, PedSlotY + (p.Y - SLOT_Y) * PedLen / SLOT_LEN);
+            case Pedestal.Ctl.Flaps: return new PointF(PedFlX + p.X - FL_X, PedSlotY + (p.Y - SLOT_Y) * PedLen / SLOT_LEN);
+            case Pedestal.Ctl.ComStby: return new PointF(A320Art.RAD_STBY_X + p.X - RW_X - RW_W / 2, p.Y);     // the wheel: MHz left of the middle
+            default: return Gear.Back(p);     // the gear panel's; the push buttons do not look at it
+        }
+    }
+
+    public static Cursor CursorAt(PointF p, Dictionary<string, object> v)
+    {
+        Hit h = At(p, v);
+        switch (h.Kind)
+        {
+            case Kind.None: return Cursors.Default;
+            case Kind.Ped: return Pedestal.CursorOf(h.Ctl) ?? Cursors.Default;
+            case Kind.Switch: return Cursors.SizeNS;
+            case Kind.Dial: return Cursors.SizeWE;
+            default: return Cursors.Hand;
+        }
+    }
+
+    // ---------------------------------------------------------------- the controls under the mouse
+    static Hit down;
+    static Dictionary<string, object> downValues;
+    static float grabX;
+    static int startPos, cmdPos;
+    public static bool Busy { get { return down.Kind != Kind.None; } }
+
+    // left button down at p: true when it took a control
+    public static bool Begin(PointF p, Dictionary<string, object> v, int clicks)
+    {
+        Hit h = At(p, v);
+        Sim.AppTrace("down v2 at " + p.X.ToString("0", CultureInfo.InvariantCulture) + "," + p.Y.ToString("0", CultureInfo.InvariantCulture) + ": " +
+            (h.Kind == Kind.Ped ? h.Ctl.ToString() : h.Kind == Kind.Switch ? Lights[h.I].Title : h.Kind == Kind.Key ? Keys[h.I].Id : h.Kind == Kind.Dial ? Dials[h.I].Value : h.Kind.ToString()));
+        if (h.Kind == Kind.None) return false;
+        if (h.Kind == Kind.Key && !PressKey(h.I, p)) return false;
+        down = h;
+        downValues = v;
+        wheelDial = -1;
+        if (h.Kind == Kind.Ped) Pedestal.Begin(h.Ctl, ToPed(h.Ctl, p), v, clicks);
+        else if (h.Kind == Kind.Switch) Overhead.Grab(Lights[h.I].I, Lights[h.I].Also, Lights[h.I].Place.Back(p).Y, v);
+        else if (h.Kind == Kind.Dial)
+        {
+            // on a position's name it goes there at once; then dragged sideways
+            grabX = p.X;
+            cmdPos = Shown(h.I, Num(v, Dials[h.I].Value));
+            int at = NameAt(Dials[h.I], p);
+            if (at >= 0) Turn(h.I, at);
+            startPos = cmdPos;
+        }
+        return true;
+    }
+
+    public static void Drag(PointF p)
+    {
+        if (down.Kind == Kind.Ped) Pedestal.DragControl(ToPed(down.Ctl, p));
+        else if (down.Kind == Kind.Switch) Overhead.DragControl(Lights[down.I].Place.Back(p));
+        else if (down.Kind == Kind.Dial)
+        {
+            Dial d = Dials[down.I];
+            Turn(down.I, startPos + (int)Math.Round((p.X - grabX) / (d.Angles == null ? 20 : 30)));
+        }
+    }
+
+    // let go at p, or lost (released false)
+    public static void End(PointF p, bool released)
+    {
+        Hit h = down;
+        if (h.Kind == Kind.None) return;
+        down = new Hit();
+        bool over = released && At(p, downValues).Same(h);
+        if (h.Kind == Kind.Ped) Pedestal.Release(released, over);
+        else if (h.Kind == Kind.Switch) Overhead.EndControl();
+        else if (h.Kind == Kind.Key) { coverAt = Environment.TickCount; Sim.AppEcp(Keys[h.I].Id, false); }
+        else if (h.Kind == Kind.Ident && over) Sim.AppSend("XPNDR_IDENT_ON", 0);     // as the cockpit's key sends it
+    }
+
+    static int wheelDial = -1, wheelAcc, wheelMoved;
+    public static void Wheel(PointF p, int delta, Dictionary<string, object> v)
+    {
+        if (Busy) return;
+        // a lever takes it over its whole slot
+        PointF q = Thrust.Back(p);
+        q.X -= Shape.LeversDx;
+        Pedestal.Ctl c = Pedestal.Ctl.None;
+        if (In(q, 154, 36, 120, Shape.Bottom - 36)) c = Pedestal.Ctl.Thrust1;
+        else if (In(q, 366, 36, 120, Shape.Bottom - 36)) c = Pedestal.Ctl.Thrust2;
+        else if (In(p, COL1, SLOT_Y - 28, COL1_W, SLOT_LEN + 46)) c = Pedestal.Ctl.SpeedBrake;
+        else if (In(p, COL3, SLOT_Y - 28, COL3_W, SLOT_LEN + 46)) c = Pedestal.Ctl.Flaps;
+        Hit h = c != Pedestal.Ctl.None ? new Hit(c) : At(p, v);
+        if (h.Kind == Kind.Switch) Overhead.Step(Lights[h.I].I, Lights[h.I].Also, delta > 0, v);
+        else if (h.Kind == Kind.Dial)
+        {
+            // up: to the right, a position a notch and no more than one in 150 ms
+            int now = Environment.TickCount;
+            if (h.I != wheelDial || (long)wheelAcc * delta < 0) wheelAcc = 0;
+            if (h.I != wheelDial) { wheelDial = h.I; wheelMoved = unchecked(now - 1000); }
+            wheelAcc += delta;
+            int d = Math.Sign(wheelAcc / 120);
+            wheelAcc %= 120;
+            if (d == 0 || unchecked(now - wheelMoved) < 150) return;
+            cmdPos = Shown(h.I, Num(v, Dials[h.I].Value));
+            if (Turn(h.I, cmdPos + d)) wheelMoved = now;
+        }
+        else if (h.Kind == Kind.Ped)
+        {
+            c = h.Ctl == Pedestal.Ctl.RudderTrim ? Pedestal.Ctl.RudKnob : h.Ctl;
+            switch (c)
+            {
+                case Pedestal.Ctl.Thrust1: case Pedestal.Ctl.Thrust2: case Pedestal.Ctl.SpeedBrake: case Pedestal.Ctl.Flaps:
+                case Pedestal.Ctl.ModeKnob: case Pedestal.Ctl.TrimL: case Pedestal.Ctl.RudKnob: case Pedestal.Ctl.ComStby:
+                    Pedestal.WheelOn(c, ToPed(c, p), delta, v); break;
+            }
+        }
+    }
+
+    // ---- selectors
+    // the position whose name is at p; -1 on the knob itself, -2 away from the selector
+    static int NameAt(Dial d, PointF p)
+    {
+        float dx = (p.X - d.X) / d.S, dy = (p.Y - d.Y) / d.S;
+        if (d.Angles == null)
+        {
+            if (Math.Abs(dy) > 15 || dx < -52 || dx > 56) return -2;
+            return d.Names.Length == 2 ? dx < 0 ? 0 : 1 : dx < -9 ? 0 : dx > 9 ? 2 : 1;
+        }
+        float r = Pedestal.Dist(p, d.X, d.Y) / d.S;
+        if (r < KNOB_R + 2) return -1;
+        double a = Math.Atan2(dx, -dy) * 180 / Math.PI;
+        int best = 0;
+        for (int i = 1; i < d.Angles.Length; i++) if (Math.Abs(a - d.Angles[i]) < Math.Abs(a - d.Angles[best])) best = i;
+        // as far as its name reaches: beside the knob by its length, above it by its height
+        float reach = KNOB_R + (Math.Abs(d.Angles[best]) >= 60 ? 12 + 7 * d.Names[best].Length : 24);
+        return Math.Abs(a - d.Angles[best]) <= 30 && r <= reach ? best : -2;
+    }
+
+    // the position shown: the sim's, or for up to 1.5 s after a move the one asked for (the sim takes a frame or two)
+    static readonly int[] asked = new int[Dials.Length], askedAt = new int[Dials.Length];      // asked: the position + 1, 0 for none
+    static int Shown(int i, double sim)
+    {
+        int at = (int)Pedestal.Clamp(Math.Round(sim), 0, Dials[i].Names.Length - 1);
+        if (asked[i] > 0 && (at == asked[i] - 1 || unchecked(Environment.TickCount - askedAt[i]) > 1500)) asked[i] = 0;
+        return asked[i] > 0 ? asked[i] - 1 : at;
+    }
+    static bool Turn(int i, int to)
+    {
+        to = Math.Max(0, Math.Min(Dials[i].Names.Length - 1, to));
+        if (to == cmdPos) return false;
+        cmdPos = to;
+        asked[i] = to + 1;
+        askedAt[i] = Environment.TickCount;
+        Sim.AppSend(Dials[i].Var, to);
+        return true;
+    }
+
+    // ---- ECAM keys; EMER CANC's guard as on the strip (Overhead): lifted by a click, put down by a click on it or 5 s
+    // after it was last used
+    static bool CoverOpen;
+    static int coverAt;
+    // a key clicked: true when it is held down, false for the guard
+    static bool PressKey(int i, PointF p)
+    {
+        coverAt = Environment.TickCount;
+        if (Keys[i].Id == "EMER_CANC" && (!CoverOpen || p.Y < Keys[i].Y - KEY_H / 2))
+        {
+            CoverOpen = !CoverOpen;
+            Sim.AppTrace("EMER CANC guard " + (CoverOpen ? "lifted" : "put down"));
+            return false;
+        }
+        Sim.AppEcp(Keys[i].Id, true);
+        return true;
+    }
+
+    // something drawn waits on a timeout: repainted each frame until it is over
+    public static bool Waiting { get { return CoverOpen || Pedestal.Waiting || Overhead.Waiting || Array.Exists(asked, a => a > 0); } }
+
+    // ---------------------------------------------------------------- drawing: what moves or lights; the rest is v2_base
+    public static void Draw(Graphics g, Art art, float k, float ox, float oy, Dictionary<string, object> v, HashSet<string> reads)
+    {
+        Func<Place, float, Painter> sub = delegate (Place a, float x0)
+        {
+            Painter q = new Painter(g, art, k * a.S, ox + a.X * k - (a.PX + x0) * k * a.S, oy + a.Y * k - a.PY * k * a.S, v);
+            q.Reads = reads;
+            return q;
+        };
+        const float PED = PanelForm.PED_X;      // Pedestal draws the column there
+        Painter p = new Painter(g, art, k, ox, oy, v);
+        p.Reads = reads;
+        foreach (Light a in Lights) Overhead.DrawLever(sub(a.Place, 0), a.I);
+
+        // RMP 1
+        Window(p, 1, p.S("RMP_ACT_TEXT"), RW_X, RW_ACT, RW_W, RW_H, 33);
+        Window(p, 2, p.S("RMP_STBY_TEXT"), RW_X, RW_STBY, RW_W, RW_H, 33);
+        p.N("RMP_KIND");                         // what a click on a window does
+        int mode = (int)Math.Round(p.N("RMP_MODE"));
+        for (int i = 0; i < 3; i++)
+        {
+            float x = VHF_X + i * VHF_DX;
+            if (mode == i + 1) p.Img("rmp_led", x - 7, VHF_Y - 26.5f, 14, 9);
+            if (Pedestal.Active == Pedestal.Ctl.RmpVhf1 + i) p.Img("v2_vhf" + (i + 1) + "_dn", x - VHF_W / 2, VHF_Y - 15, VHF_W, 30);
+        }
+        if (Pedestal.Active == Pedestal.Ctl.ComSwap) p.Img("rmp_xfer_dn", SWAP_X - 24 * SWAP_S, SWAP_Y - 16 * SWAP_S, 48 * SWAP_S, 32 * SWAP_S);
+
+        // ECAM
+        if (CoverOpen && down.Kind != Kind.Key && unchecked(Environment.TickCount - coverAt) > 5000) CoverOpen = false;
+        float ks = KEY_W / Overhead.KEY_W;
+        for (int i = 0; i < Keys.Length; i++)
+        {
+            Overhead.Key key = Keys[i];
+            bool dn = down.Kind == Kind.Key && down.I == i;
+            float x = key.X - KEY_W / 2, y = key.Y - KEY_H / 2;
+            p.Img(Overhead.KeyImage(key, dn), x, y, KEY_W, KEY_H);
+            if (key.Light != null && p.N("ECP_" + key.Light) > 0)
+                for (int b = 0; b < 3; b++)
+                    p.Rect(key.X - Overhead.BAR_W * ks / 2, y + (Overhead.BAR_Y + b * Overhead.BAR_GAP + (dn ? 1 : 0)) * ks, Overhead.BAR_W * ks, Overhead.BAR_T * ks, Lit);
+            if (key.Id != "EMER_CANC") continue;
+            if (CoverOpen) p.Img("ecp_cover_up", x - 2.5f, y - 16, KEY_W + 5, 15);
+            else p.Img("ecp_cover", x - 2.5f, y - 2.5f, KEY_W + 5, KEY_H + 5);
+        }
+        Pedestal.GearPanel(sub(Gear, PED));
+
+        // thrust levers, their lamps, pitch trim
+        Painter t = sub(Thrust, PED);
+        Pedestal.Trim(t, Shape);
+        Pedestal.Levers(t, Shape);
+        t = sub(Thrust, PED - Shape.LeversDx);      // the lamps go with the levers
+        Pedestal.Lamp(t, SYNC_Y, "1+2", Pedestal.SyncOn);
+        Pedestal.Lamp(t, ATHR_Y, "A/THR", t.N("ATHR_STATUS") > 0.5);
+
+        // speed brake with its ARMED light, flaps
+        bool armed = p.B("SPLR_ARMED");
+        for (int i = 0; i < 5; i++) p.Text("ARMED"[i].ToString(), ARM_X, ARM_Y + 5 + i * 34, ARM_W, 30, 24, armed ? Green : DarkGreen, 1);
+        if (Pedestal.Active == Pedestal.Ctl.SbArmed) p.Frame(ARM_X + 1, ARM_Y + 1, ARM_W - 2, ARM_H - 2, 3, Held, 2, false);
+        p.Img("sb_handle", SB_X - 42, BrakeY(Pedestal.Clamp(p.N("SPLR_HANDLE"), 0, 1), armed) - 18, 84, 36);
+        p.Img("flap_handle", FL_X - 47, FlapsY(p.N("FLAPS_HANDLE")) - 19.5f, 94, 39);
+
+        // ENG 1, ENG MODE, ENG 2; rudder trim; parking brake
+        for (int e = 1; e <= 2; e++)
+        {
+            bool on = p.B("ENG_MASTER_" + e);
+            p.Text(on ? "ON" : "OFF", (e == 1 ? ENG1_X : ENG2_X) - LAMP_W / 2, ENG_Y, LAMP_W, LAMP_H, 19, on ? Green : Off, 1);
+        }
+        Pedestal.ModeKnob(sub(Mode, PED));
+        p.Text(p.S("RUD_TRIM_TEXT"), RUD_X, RUD_Y, RUD_W, RUD_H, 27, Amber, 1);
+        Pedestal.RudKnob(sub(Rud, PED));
+        Pedestal.ParkBrake(sub(Park, PED));
+
+        // transponder, IDENT, selectors
+        Window(p, 3, p.S("XPDR_TEXT"), XP_X, XP_Y, XP_W, XP_H, 27);
+        if (down.Kind == Kind.Ident) p.Frame(ID_X - ID_R, ID_Y - ID_R, 2 * ID_R, 2 * ID_R, ID_R, Cyan, 2, false);
+        for (int i = 0; i < Dials.Length; i++)
+        {
+            Dial d = Dials[i];
+            int at = Shown(i, p.N(d.Value));
+            float r = KNOB_R * d.S, bw = 35 * d.S, bh = 58 * d.S;
+            if (d.Angles != null) p.ImgRot("tcas_knob", d.X - r, d.Y - r, 2 * r, 2 * r, d.Angles[at]);
+            else if (at > 0 && at < d.Names.Length - 1) p.Img("ovhd_ball_1", d.X - bw / 2, d.Y - bh / 2, bw, bh);
+            else p.ImgRot("ovhd_ball_0", d.X - bw / 2, d.Y - bh / 2, bw, bh, at == 0 ? -90 : 90);
+        }
+    }
+
+    // a window a number is typed into (Pedestal's field 1 ACTIVE, 2 STBY, 3 XPDR): its value, or while typed the digits so far
+    static void Window(Painter p, int field, string value, float x, float y, float w, float h, float size)
+    {
+        string typed = Pedestal.ComEntryText(field);
+        p.Text(typed ?? value, x, y, w, h, size, typed != null && Pedestal.ComBad ? Bad : Amber, 1);
+        if (typed != null) p.Frame(x - 3, y - 3, w + 6, h + 6, 5, Cyan, 2, false);
+    }
+}
+
+// The A320v2's artwork that does not move: v2_base, the right part of the window (from A320v2.DISP on), and its VHF keys
+// held down. The ECAM keys it adds are drawn as the strip's.
+static partial class A320Art
+{
+    static void V2All()
+    {
+        foreach (Overhead.Key k in A320v2.Keys) if (!images.ContainsKey(Overhead.KeyImage(k, false))) { EcpKey(k, false); EcpKey(k, true); }
+        for (int i = 1; i <= 3; i++)
+        {
+            Bitmap b = Bmp(A320v2.VHF_W, RMP_KH); Graphics g = Gfx(b);
+            RmpKey(g, "VHF " + i, A320v2.VHF_W / 2, RMP_KH / 2, A320v2.VHF_W, true);
+            Save(g, b, "v2_vhf" + i + "_dn");
+        }
+        V2Base();
+    }
+
+    // what draw draws in a place's own units, put where the A320v2 has it
+    static void PutAt(Graphics g, A320v2.Place a, Action draw)
+    {
+        GraphicsState st = g.Save();
+        g.TranslateTransform(a.X, a.Y);
+        g.ScaleTransform(a.S, a.S);
+        g.TranslateTransform(-a.PX, -a.PY);
+        draw();
+        g.Restore(st);
+    }
+
+    static void V2Base()
+    {
+        Bitmap b = Bmp(A320v2.W - A320v2.DISP, A320v2.H); Graphics g = Gfx(b);
+        g.TranslateTransform(-A320v2.DISP, 0);
+        using (SolidBrush s = Br(Overhead.Back)) g.FillRectangle(s, A320v2.DISP, 0, A320v2.W - A320v2.DISP, A320v2.H);
+
+        // lights
+        PanelPlate(g, 1088, 8, 632, 122, Panel);
+        PanelPlate(g, 1728, 8, 184, 122, Panel);
+        Text(g, "EXT LT", 1100, 21, 14, Engrave, 0);
+        Text(g, "INT LT", 1740, 21, 14, Engrave, 0);
+        foreach (A320v2.Light a in A320v2.Lights)
+        {
+            // the title closer to the lever than the strip has it, to be larger
+            Overhead.Sw s = Overhead.Switches[a.I];
+            string[] title = a.Title.Split('|');
+            for (int i = 0; i < title.Length; i++)
+                Text(g, title[i], a.Cx, A320v2.SW_Y + (-46 - 14 * (title.Length - 1 - i)) * A320v2.SW_S, OvhdTitle * A320v2.SW_S, Engrave, 1);
+            PutAt(g, a.Place, delegate { SwitchSeat(g, s, false); });
+        }
+
+        // RMP 1 | ECAM | landing gear
+        float t = A320v2.ROW2, h = 248;
+        PanelBox(g, 1088, t, 186, h, Panel);
+        Text(g, "ACTIVE", 1181, t + 16, 14, Engrave, 1);
+        Text(g, "STBY", 1136, t + 99, 14, Engrave, 1);
+        Lcd(g, A320v2.RW_X, A320v2.RW_ACT, A320v2.RW_W, A320v2.RW_H);
+        Lcd(g, A320v2.RW_X, A320v2.RW_STBY, A320v2.RW_W, A320v2.RW_H);
+        PutAt(g, new A320v2.Place(0, 0, A320v2.SWAP_X, A320v2.SWAP_Y, A320v2.SWAP_S), delegate { RmpTransfer(g, 0, 0, false); });
+        for (int i = 0; i < 3; i++)
+        {
+            float x = A320v2.VHF_X + i * A320v2.VHF_DX;
+            RmpKey(g, "VHF " + (i + 1), x, A320v2.VHF_Y, A320v2.VHF_W, false);
+            RmpLed(g, Color.FromArgb(255, 62, 66, 74), x, A320v2.VHF_Y - 22);
+        }
+        PanelBox(g, 1282, t, 330, h, Panel);
+        Text(g, "ECAM", 1447, t + 17, 16, Engrave, 1);
+        foreach (Overhead.Key k in A320v2.Keys)
+            if (k.Id == "CLR" || k.Id == "STS")       // a rim round them, as on the panel
+                using (GraphicsPath p = Rounded(k.X - 26.5f, k.Y - 25, 53, 50, 6)) using (Pen e = P(Color.FromArgb(255, 150, 156, 166), 1.5f)) g.DrawPath(e, p);
+        PanelBox(g, 1620, t, 292, h, Panel);
+        PutAt(g, A320v2.Gear, delegate { GearBase(g); });
+
+        // speed brake | thrust levers | flaps
+        t = A320v2.ROW3; h = A320v2.SIDE - 8 - t;
+        float c1 = A320v2.COL1 + A320v2.COL1_W / 2, c3 = A320v2.COL3 + A320v2.COL3_W / 2;
+        PanelBox(g, A320v2.COL1, t, A320v2.COL1_W, h, Panel);
+        PanelBox(g, A320v2.COL2, t, A320v2.COL2_W, A320v2.ROW4 - 8 - t, Panel);
+        PanelBox(g, A320v2.COL3, t, A320v2.COL3_W, h, Panel);
+        PutAt(g, A320v2.Thrust, delegate { ThrustBase(g, A320v2.Shape); });
+        Text(g, "SPD BRK", c1, t + 34, 21, Engrave, 1);
+        Text(g, "FLAPS", c3, t + 34, 21, Engrave, 1);
+        float sx = A320v2.SB_X, fx = A320v2.FL_X, y0 = A320v2.SLOT_Y, len = A320v2.SLOT_LEN;
+        Lcd(g, A320v2.ARM_X, A320v2.ARM_Y, A320v2.ARM_W, A320v2.ARM_H);
+        SlotRect(g, sx, y0 - 14, y0 + len + 12, 30);
+        SlotRect(g, fx, y0 - 14, y0 + len + 12, 30);
+        string[] sl = { "RET", "", "1/2", "", "FULL" }, fl = { "0", "1", "2", "3", "FULL" };
+        for (int i = 0; i < 5; i++)
+        {
+            float y = y0 + len * i / 4;
+            Line(g, Engrave, 2, sx + 20, y, sx + 39, y);        // the names clear of the handles
+            if (sl[i] != "") Text(g, sl[i], sx + (i == 0 ? 39 : 45), y - (i == 0 ? 30 : 0), 16, Engrave, 0);
+            Line(g, Engrave, 2, fx - 44, y, fx - 21, y);
+            Text(g, fl[i], fx - 52, y, i == 4 ? 17 : 22, Engrave, 2);
+        }
+
+        // weather radar | parking brake | ENG and rudder trim
+        t = A320v2.ROW4; h = 1072 - t;
+        PanelPlate(g, A320v2.COL1, A320v2.SIDE, A320v2.COL1_W, 1072 - A320v2.SIDE, Panel);
+        PanelBox(g, A320v2.PARK_X, t, A320v2.PARK_W, h, Panel);
+        Text(g, "PARKING BRK", A320v2.PARK_X + A320v2.PARK_W / 2, t + 22, 16, Engrave, 1);
+        PutAt(g, A320v2.Park, delegate { ParkDial(g); });
+        PanelPlate(g, A320v2.ENG_X, t, A320v2.ENG_W, h, Panel);
+        foreach (int e in new[] { 1, 2 })
+        {
+            float x = e == 1 ? A320v2.ENG1_X : A320v2.ENG2_X;
+            Text(g, "ENG " + e, x, A320v2.ENG_Y - 13, 15, Engrave, 1);
+            Lcd(g, x - A320v2.LAMP_W / 2, A320v2.ENG_Y, A320v2.LAMP_W, A320v2.LAMP_H);
+        }
+        float mx = A320v2.Mode.X, my = A320v2.Mode.Y;
+        foreach (float a in new[] { -MODE_ANG, 0, MODE_ANG }) RadTick(g, Engrave, 2.2f, mx, my, a, 31, 39);
+        Text(g, "NORM", mx, my - 49, 14, Engrave, 1);
+        Text(g, "CRANK", mx - 32, my - 40, 14, Engrave, 2);
+        Text(g, "IGN", mx + 32, my - 50, 13, Engrave, 0); Text(g, "START", mx + 32, my - 37, 13, Engrave, 0);
+        Text(g, "ENG MODE", mx, my + 48, 14, Engrave, 1);
+        Line(g, Engrave, 1.5f, A320v2.ENG_X + 12, A320v2.ENG_LINE, A320v2.ENG_X + A320v2.ENG_W - 12, A320v2.ENG_LINE);
+        Text(g, "RUD TRIM", mx, A320v2.ENG_LINE + 16, 16, Engrave, 1);
+        Lcd(g, A320v2.RUD_X, A320v2.RUD_Y, A320v2.RUD_W, A320v2.RUD_H);
+        PutAt(g, A320v2.Rud, delegate { RudSeat(g); });
+        foreach (int side in new[] { -1, 1 })
+        {
+            float x = A320v2.Rud.X + side * 41.5f;
+            Text(g, "NOSE", x, A320v2.Rud.Y + 25, 13, Engrave, 1); Text(g, side < 0 ? "L" : "R", x, A320v2.Rud.Y + 39, 13, Engrave, 1);
+        }
+
+        // ATC and TCAS: a plate with an arm up under the flaps, where the code's window and IDENT are
+        float r = A320v2.SIDE, x0 = A320v2.ATC_X, xa = A320v2.COL3, x1 = xa + A320v2.COL3_W, d = 20, cx = 1771;
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            p.AddArc(xa, r, d, d, 180, 90); p.AddArc(x1 - d, r, d, d, 270, 90); p.AddArc(x1 - d, 1072 - d, d, d, 0, 90);
+            p.AddArc(x0, 1072 - d, d, d, 90, 90); p.AddArc(x0, t, d, d, 180, 90); p.AddLine(xa, t, xa, t);
+            p.CloseFigure();
+            using (SolidBrush s = Br(Panel)) g.FillPath(s, p);
+            using (Pen e = P(PanelEdge, 2)) g.DrawPath(e, p);
+        }
+        Text(g, "ATC", c3, r + 15, 15, Engrave, 1);
+        Lcd(g, A320v2.XP_X, A320v2.XP_Y, A320v2.XP_W, A320v2.XP_H);
+        Light(g, A320v2.ID_X, A320v2.ID_Y, A320v2.ID_R, Color.FromArgb(196, 192, 180));
+        Text(g, "IDENT", A320v2.ID_X + 17, A320v2.ID_Y + 1, 14, Engrave, 0);
+        Line(g, PanelEdge, 1.5f, x0 + 12, 977, x1 - 12, 977);
+        Text(g, "ATC FAIL", A320v2.ID_X + 17, 964, 13, Engrave, 0);
+        Light(g, A320v2.ID_X, 963, 7, Color.FromArgb(58, 44, 30));     // lights only in the cockpit's lamp test: always dark here
+        Text(g, "TCAS", cx, 993, 15, Engrave, 1);
+        foreach (A320v2.Dial q in A320v2.Dials) { A320v2.Dial s = q; PutAt(g, new A320v2.Place(s.X, s.Y, s.X, s.Y, s.S), delegate { DialBase(g, s); }); }
+        Save(g, b, "v2_base");
+    }
+
+    static void Light(Graphics g, float x, float y, float r, Color c)
+    {
+        using (SolidBrush s = Br(c)) g.FillEllipse(s, x - r, y - r, 2 * r, 2 * r);
+        using (Pen e = P(Color.FromArgb(255, 24, 26, 30), 2)) g.DrawEllipse(e, x - r, y - r, 2 * r, 2 * r);
+    }
+
+    // a selector's seat, title and names
+    static void DialBase(Graphics g, A320v2.Dial d)
+    {
+        bool toggle = d.Angles == null;
+        float r = toggle ? A320v2.TOGGLE_R : A320v2.KNOB_R;
+        if (d.Title != "") Text(g, d.Title, d.X, d.Y + d.TitleDy, d.TitleDy < 0 ? 12 : 11, Engrave, 1);
+        using (SolidBrush s = Br(toggle ? Color.FromArgb(255, 14, 16, 20) : Color.FromArgb(255, 24, 26, 30))) g.FillEllipse(s, d.X - r, d.Y - r, 2 * r, 2 * r);
+        using (Pen e = P(PanelEdge, toggle ? 1.5f : 2)) g.DrawEllipse(e, d.X - r, d.Y - r, 2 * r, 2 * r);
+        if (toggle)
+        {
+            // clear of the lever, whichever way it lies; a middle position's name under it
+            Text(g, d.Names[0], d.X - 26, d.Y, 12, Engrave, 2);
+            Text(g, d.Names[d.Names.Length - 1], d.X + 29, d.Y, 12, Engrave, 0);
+            if (d.Names.Length == 3) Text(g, d.Names[1], d.X, d.Y + 17, 10, Engrave, 1);
+            return;
+        }
+        for (int i = 0; i < d.Angles.Length; i++)
+        {
+            float a = d.Angles[i];
+            bool side = Math.Abs(a) >= 60;
+            RadTick(g, Engrave, 2, d.X, d.Y, a, r + 1, r + 6);
+            PointF p = Pol(d.X, d.Y, a, side ? r + 8 : r + 15);
+            Text(g, d.Names[i], p.X + (side || a == 0 ? 0 : a < 0 ? -6 : 6), p.Y, 12, Engrave, side ? (a < 0 ? 2 : 0) : 1);
+        }
+    }
+}
+
+// The A320v2's window, in logical units (1920 x 1080) scaled to the window with the aspect kept.
+class A320v2Form : PanelWindow
+{
+    const string Keys_ = "a320v2.";      // its keys in MSFS_PAP.ini
+    const float CELL = A320v2.DISP / 2;
+    readonly Art art = new Art(true);
+    float k = 1, ox, oy;                 // logical -> client pixels: x * k + ox
+    Bitmap background;
+    // the controls are drawn again only when a value they show has changed (reads: the ones read when last drawn from
+    // drawnFrom), while the mouse or the keyboard is used (touched), or while something waits on a timeout
+    Dictionary<string, object> drawnFrom;
+    readonly HashSet<string> reads = new HashSet<string>();
+    bool paintedConnected, touched;
+    int lost;                            // frames with the button found up while a control is held
+
+    public A320v2Form()
+    {
+        Text = PanelApp.Name + " - A320v2";
+        if (PanelApp.AppIcon != null) Icon = PanelApp.AppIcon;
+        BackColor = Color.Black;
+        KeyPreview = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        StartPosition = FormStartPosition.Manual;
+        MinimumSize = new Size(480, 300);
+        popups = new Popups(this);
+        TitleStrip strip = new TitleStrip(this);
+        FormClosed += delegate { strip.Dispose(); };
+
+        ContextMenuStrip menu = new ContextMenuStrip();
+        fullItem = new ToolStripMenuItem("전체 화면 (F11)", null, delegate { SetFullScreen(!fullScreen); });
+        menu.Items.Add(fullItem);
+        menu.Items.Add(new ToolStripMenuItem("팝업창 모두 풀기", null, delegate { popups.ReleaseAll(); }));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("기체 선택", null, delegate { BackToPicker(); }));
+        menu.Items.Add(new ToolStripMenuItem("끝내기", null, delegate { Close(); }));
+        ContextMenuStrip = menu;
+
+        LoadSettings();
+        Timer frame = new Timer();
+        frame.Interval = 33;
+        frame.Tick += delegate
+        {
+            // a release that never came (the rudder trim must not keep turning)
+            if (A320v2.Busy && (MouseButtons & MouseButtons.Left) == 0 && ++lost > 10) Release(Point.Empty, false);
+            Dictionary<string, object> v = Feed.Values;
+            if (Feed.Connected != paintedConnected) Invalidate();
+            else if (touched || A320v2.Waiting || !ReferenceEquals(v, drawnFrom) && PanelForm.Changed(reads, drawnFrom, v)) Redraw();
+            else drawnFrom = v;          // what it shows holds for these values too
+            touched = false;
+        };
+        frame.Start();
+        // the window's place is saved a moment after it last changed, not only on closing
+        Timer saveSoon = new Timer();
+        saveSoon.Interval = 1000;
+        saveSoon.Tick += delegate { saveSoon.Stop(); SaveSettings(); };
+        Move += delegate { popups.Follow(); saveSoon.Stop(); saveSoon.Start(); };
+        Resize += delegate
+        {
+            // maximized some other way (dragged to the top edge): full screen instead
+            if (WindowState == FormWindowState.Maximized && !fullScreen && IsHandleCreated)
+                BeginInvoke((MethodInvoker)delegate { if (WindowState == FormWindowState.Maximized) SetFullScreen(true); });
+            Relayout();
+            popups.Follow();
+            saveSoon.Stop(); saveSoon.Start();
+        };
+        Activated += delegate { popups.Raise(); };
+        Deactivate += delegate { Release(Point.Empty, false); Pedestal.ComCancel(); touched = true; };
+        FormClosing += delegate
+        {
+            Release(Point.Empty, false);
+            Pedestal.ComCancel();
+            SaveSettings();
+            if (ToPicker) popups.HandOver();
+            popups.ReleaseAll();
+        };
+        FormClosed += delegate { frame.Dispose(); saveSoon.Dispose(); };
+        KeyPress += (s, e) => { if (Pedestal.ComEditing) { Pedestal.ComKey(e.KeyChar); e.Handled = true; } };
+        KeyDown += (s, e) =>
+        {
+            if (Pedestal.ComEditing && (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter))
+            {
+                if (e.KeyCode == Keys.Enter) Pedestal.ComEnter(); else Pedestal.ComCancel();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            else if (e.KeyCode == Keys.Escape && A320v2.Busy) Release(Point.Empty, false);
+            else if (e.KeyCode == Keys.F11) SetFullScreen(!fullScreen);
+            else if (e.KeyCode == Keys.Escape && fullScreen) SetFullScreen(false);
+        };
+        Relayout();
+    }
+
+    // ---------------------------------------------------------------- layout
+    protected override void Relayout()
+    {
+        Size c = ClientSize;
+        if (c.Width < 1 || c.Height < 1) return;
+        k = Math.Min(c.Width / A320v2.W, c.Height / A320v2.H);
+        ox = (float)Math.Round((c.Width - A320v2.W * k) / 2);
+        oy = (float)Math.Round((c.Height - A320v2.H * k) / 2);
+        art.ClearScaled();
+        if (background != null) { background.Dispose(); background = null; }
+        Invalidate();
+    }
+
+    public override string Displays { get { return "A32NX"; } }      // the A320's: each takes the other's pop-outs
+    public override bool SlotShown(int i) { return true; }
+    public override int SlotFor(string title) { return PanelForm.DisplayOf(title); }
+    // 2 logical px inside the dividing lines
+    public override Rectangle SlotScreenRect(int i)
+    {
+        int col = i % 2, row = i / 2;
+        int x0 = Px(ox + (col * CELL + 2 * col) * k), x1 = Px(ox + ((col + 1) * CELL - 2 * (1 - col)) * k);
+        int y0 = Px(oy + (row * CELL + 2 * row) * k), y1 = Px(oy + ((row + 1) * CELL - 2 * (1 - row)) * k);
+        return new Rectangle(PointToScreen(new Point(x0, y0)), new Size(x1 - x0, y1 - y0));
+    }
+
+    PointF Logical(Point c) { return new PointF((c.X - ox) / k, (c.Y - oy) / k); }
+
+    void Redraw()
+    {
+        int x0 = Px(ox + A320v2.DISP * k), y0 = Px(oy);
+        Invalidate(new Rectangle(x0, y0, Px(ox + A320v2.W * k) - x0, Px(oy + A320v2.H * k) - y0));
+    }
+
+    // ---------------------------------------------------------------- drawing
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        if (background == null) background = MakeBackground();
+        g.DrawImageUnscaled(background, 0, 0);
+        Dictionary<string, object> v = Feed.Values;
+        paintedConnected = Feed.Connected;
+        drawnFrom = v;
+        reads.Clear();
+        A320v2.Draw(g, art, k, ox, oy, v, reads);
+        if (paintedConnected) return;
+        Painter p = new Painter(g, art, k, ox, oy, v);
+        float w = A320v2.W, my = A320v2.H / 2;
+        p.Rect(0, 0, w, A320v2.H, Color.FromArgb(0xE6, 0, 0, 0));
+        p.Img("idle_logo", (w - 200) / 2, my - 260, 200, 200);
+        p.Text("WAITING FOR MSFS2020", 0, my - 40, w, 60, 42, Color.FromArgb(0xF5, 0xF5, 0xF5), 1);
+        p.Text(PanelApp.Name + " - A320v2 (FlyByWire A32NX)", 0, my + 70, w, 40, 22, Color.FromArgb(0x20, 0xCE, 0xFF), 1);
+    }
+
+    Bitmap MakeBackground()
+    {
+        Bitmap b = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height), PixelFormat.Format32bppPArgb);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.Clear(Color.Black);
+            Painter p = new Painter(g, art, k, ox, oy, null);
+            // the slots' names and a hint, hidden once the pop-outs sit on them
+            Color dim = Color.FromArgb(0x3A, 0x40, 0x48), line = Color.FromArgb(0x5A, 0x62, 0x6E);
+            string[] names = { "PFD", "ND", "E/WD", "SD" };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = i % 2 * CELL, y = i / 2 * CELL + CELL / 2;
+                p.Text(names[i], x, y - 50, CELL, 70, 56, dim, 1);
+                p.Text("팝업창을 여기로 끌어다 놓으세요", x, y + 22, CELL, 36, 22, dim, 1, "Malgun Gothic");
+            }
+            p.Rect(CELL - 1, 0, 2, A320v2.H, line);
+            p.Rect(0, CELL - 1, A320v2.DISP, 2, line);
+            p.Img("v2_base", A320v2.DISP, 0, A320v2.W - A320v2.DISP, A320v2.H, true);
+        }
+        return b;
+    }
+
+    // ---------------------------------------------------------------- the mouse
+    protected override void InputSeen() { touched = true; }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        Pedestal.ComCancel();            // what is being typed is dropped by any click
+        if (e.Button != MouseButtons.Left || A320v2.Busy || !Feed.Connected) return;
+        if (!A320v2.Begin(Logical(e.Location), Feed.Values, e.Clicks)) return;
+        lost = 0;
+        Capture = true;
+    }
+
+    protected override void MouseMoved(Point c, bool leftDown)
+    {
+        if (A320v2.Busy)
+        {
+            if (!leftDown) { Release(c, false); return; }        // the release was missed
+            lost = 0;
+            A320v2.Drag(Logical(c));
+            return;
+        }
+        Cursor want = Feed.Connected ? A320v2.CursorAt(Logical(c), Feed.Values) : Cursors.Default;
+        if (Cursor != want) Cursor = want;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left) Release(e.Location, true);
+    }
+
+    void Release(Point c, bool released)
+    {
+        if (!A320v2.Busy) return;
+        A320v2.End(Logical(c), released);
+        Capture = false;
+        touched = true;
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (Feed.Connected) A320v2.Wheel(Logical(e.Location), e.Delta, Feed.Values);
     }
 
     // ---------------------------------------------------------------- settings
