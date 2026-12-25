@@ -11,7 +11,7 @@ The A320 panel in full screen: the four pop-out displays (PFD, ND, E/WD, SD), th
 
 MSFS 2020 기체용 독립 실행형 Windows 패널입니다. 마우스로 조작하는 스위치·레버와 시뮬레이터 팝업 디스플레이를
 붙이는 슬롯이 있고, 데이터는 SimConnect로 시뮬레이터에서 바로 받아옵니다. 지금은 C172(스카이호크 G1000),
-A320(FlyByWire A32NX, A320과 A320v2 패널 두 가지), A380(FlyByWire A380X)이 들어 있습니다.
+A320(FlyByWire A32NX, A320과 A320v2 패널 두 가지), A380(FlyByWire A380X), B747(Salty 747-8i)이 들어 있습니다.
 
 앱은 기체 선택 화면으로 시작합니다. 패널이 있는 기체마다 카드가 하나씩 있어서 나중에 기체를 더 넣을 수 있습니다.
 처음 실행할 때 이 화면이 나오고, 그 다음부터는 마지막으로 고른 기체를 바로 엽니다(`MSFS_PAP.ini`의 `aircraft=`).
@@ -178,9 +178,49 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 - 창의 위치와 전체 화면 여부는 `a380.`으로 시작하는 키로 따로 저장됩니다. 엔진이 4개인 기체를 찾기 전까지는
   "WAITING FOR THE A380X"를 보여 줍니다.
 
+### B747 패널 (Salty 747-8i)
+
+왼쪽은 디스플레이 슬롯 4개(2 x 2: PFD, ND, EICAS, LOWER EICAS)이고, 오른쪽 맨 위에 외부 라이트 스위치, 그 아래에
+라디오와 랜딩기어·오토브레이크, 그 아래에 스피드 브레이크, 추력 레버와 연료 스위치, 플랩, 맨 아래에 파킹 브레이크,
+좌석벨트, 러더 트림이 있습니다.
+
+- 라이트: LANDING OUTBD, LANDING INBD, RWY TURNOFF, TAXI, BEACON, NAV, STROBE, WING, LOGO. 실제처럼 위가 OFF, 아래가
+  ON입니다. 조종석에서 좌우로 나뉜 스위치(OUTBD, INBD, RWY TURNOFF)는 하나로 좌우를 함께 켜고 끄며, 한쪽만 켜져 있어도
+  ON으로 보입니다. BEACON은 LWR, OFF, BOTH이고 누른 쪽(위/아래)으로 한 칸 움직입니다. 클릭하거나 위아래로 끕니다.
+- 랜딩기어: 레버를 위아래로 끕니다. 조종석처럼 지상에서는 UP으로 올라가지 않습니다.
+- 오토브레이크: RTO, OFF, DISARM, 1~4, MAX AUTO. 위치 이름을 클릭하거나 노브를 좌우로 끕니다. 시뮬레이터는 DISARM과
+  OFF를 구분하지 않아서, DISARM은 패널에서 골랐을 때만 DISARM으로 보입니다.
+- 라디오: VHF L, C, R은 COM 1, 2, 3입니다. VHF 버튼이나 L/C/R 글자로 표시할 라디오를 고르고, 대기 주파수(아래 줄)
+  위에서 휠을 돌려 맞춘 뒤 화살표 버튼으로 활성 주파수와 바꿉니다. 소수점 왼쪽에서는 1 MHz씩, 오른쪽에서는 한 채널씩
+  (빠르게 25 kHz씩) 바뀝니다. MIC는 송신할 라디오를 고릅니다. 표시할 라디오는 조종석 라디오의 화면과 따로 고릅니다.
+  주파수를 클릭하면 숫자를 직접 입력할 수 있습니다(대기 주파수). 점 없이 치고 Enter로 넣거나 ACT/STBY 키를 누르고,
+  Esc로 취소합니다. 뒤의 0은 생략할 수 있습니다(1215 → 121.500).
+- 파킹 브레이크: 손잡이를 클릭하면 걸리거나 풀립니다. 아래로 당기면 걸리고(SET) 위로 밀면 풀립니다(OFF).
+- 좌석벨트: OFF, AUTO, ON. 위치 이름을 클릭하거나 노브를 좌우로 끕니다. AUTO에서는 기체가 플랩, 기어, 고도를 보고 켜고
+  끕니다. 기체의 표시등이 노브와 반대로 어긋나 있으면 위치를 고를 때 함께 맞추므로 1초쯤 걸릴 수 있습니다.
+- 러더 트림: 노브의 왼쪽/오른쪽 절반을 클릭하면 0.1 유닛, 누르고 있으면 초당 1 유닛(3초 뒤부터 2 유닛)씩 움직입니다. 눈금판을 클릭하면 0이 됩니다.
+  좌석벨트와 러더 트림은 조종석의 노브도 함께 돌아갑니다.
+- FUEL CONTROL: 클릭하면 RUN이 됩니다. CUTOFF는 실수로 엔진을 끄지 않도록 더블클릭하거나 아래로 끌어야 들어갑니다.
+- 추력 레버 4개: 손잡이를 위아래로 끕니다. 747은 IDLE과 최대 사이에 디텐트가 없어 손잡이에 레버 위치를 %로 보여
+  줍니다. 1-4 램프가 켜져 있으면(처음 상태, 클릭하면 바뀜) 네 개가 함께 움직입니다.
+- 리버스: 레버가 IDLE일 때 손잡이 위쪽(앞쪽)의 작은 리버스 레버를 잡고 아래로 끕니다. 공중이거나 엔진이 꺼져 있으면 기체가
+  REV IDLE(10%)에서 막습니다. 함께 움직일 때는 네 레버가 모두 IDLE이어야 합니다.
+- 스피드 브레이크: DN, ARM, UP. ARM 근처에 놓으면 ARM에 맞춰지고, 장전되면 ARM 글자가 초록색이 됩니다. 지상에서
+  리버스를 넣으면 UP으로, 추력을 올리면 DN으로 기체가 레버를 움직입니다. FLIGHT DETENT는 표시만 있고
+  걸리는 곳은 아닙니다(이 기체에 구현된 것을 찾지 못했습니다). 표시 위치는 ARM과 UP의 중간입니다.
+- 플랩: 0, 1, 5, 10, 20, 25, 30.
+- 마우스 휠: 추력 레버는 2%씩(빠르게 5%씩) 움직이고 IDLE에서 멈춥니다. 리버스는 휠로 넣을 수 없고, 위로 돌리면
+  IDLE로 풀립니다. 스피드 브레이크는 DN, ARM, 그 다음 1/4씩, 플랩, 라이트, 랜딩기어, 오토브레이크, 좌석벨트, 파킹 브레이크는
+  한 위치씩, 러더 트림은 0.2 유닛씩 움직입니다. 연료 스위치는 휠로 움직이지 않습니다.
+- 오토스로틀이 레버를 움직이는 동안에는 크게 밀어야 수동 조작으로 넘어갑니다(기체의 동작).
+- 팝업창은 제목(WTB748_PFD_1, WTB748_MFD_1(ND), WTB748_MFD_3(EICAS), WTB748_MFD_4(LOWER EICAS))을 보고 자기
+  슬롯으로 갑니다.
+- 같은 Working Title 계기를 쓰는 MSFS 기본 747-8i에서도 같은 값과 이벤트를 씁니다. 창의 위치와 전체 화면 여부는
+  `b747.`으로 시작하는 키로 따로 저장되고, 747-8을 찾기 전까지는 "WAITING FOR THE 747-8"을 보여 줍니다.
+
 ### 실행
 
-1. MSFS 2020에서 패널이 있는 기체(FlyByWire A32NX, 스카이호크 G1000, FlyByWire A380X)를 띄웁니다.
+1. MSFS 2020에서 패널이 있는 기체(FlyByWire A32NX, 스카이호크 G1000, FlyByWire A380X, Salty 747-8i)를 띄웁니다.
 2. `dist\MSFS_PAP\MSFS_PAP.exe`를 실행합니다(처음에는 기체를 고릅니다). 패널은 알아서 시뮬레이터에 연결되고
    (시뮬레이터를 다시 시작해도 다시 연결), 그 전까지는 "WAITING FOR MSFS2020"을 보여 줍니다. exe 하나가 앱
    전체라서 어디에 복사해도 되고, 설정은 exe 옆 `MSFS_PAP.ini`에 저장합니다. SimConnect 라이브러리가 exe 안에
@@ -203,7 +243,7 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 
 - `MSFS_PAP.cs`: 앱 전체. 시작 부분(모든 기체 공통: 앱, 설정, 라이브러리, 기체 목록과 선택 화면) 다음에 A320
   부분: 창, 조작(controls), 오버헤드(띠의 스위치와 키), 팝업창, sim(SimConnect), art(스로틀 영역과 오버헤드 띠의
-  그림, 앱이 시작할 때 그림). 마지막 세 부분(skyhawk, a380, a320v2)이 C172, A380, A320v2 패널입니다
+  그림, 앱이 시작할 때 그림). 마지막 네 부분(skyhawk, a380, a320v2, b747)이 C172, A380, A320v2, B747 패널입니다
 - `MSFS_PAP.ico`: 앱 아이콘(exe와 창), 빌드할 때 exe에 들어감. `icon\MakeIcon.cs`가 그립니다
 - `build.cmd`: 빌드
 - `lib\`: SimConnect 라이브러리(와 그것이 쓰는 C++ 런타임), 빌드할 때 exe에 들어감
@@ -216,8 +256,9 @@ SimConnect 라이브러리를 넣은 exe 하나(`dist\MSFS_PAP\MSFS_PAP.exe`)를
 ## English
 
 A stand-alone Windows panel for aircraft in MSFS 2020: controls worked with the mouse, and slots for the sim's
-pop-out displays. Data comes straight from the sim over SimConnect. For now it has three aircraft, the C172
-(Skyhawk G1000), the A320 (FlyByWire A32NX, with two panels: A320 and A320v2) and the A380 (FlyByWire A380X).
+pop-out displays. Data comes straight from the sim over SimConnect. For now it has four aircraft, the C172
+(Skyhawk G1000), the A320 (FlyByWire A32NX, with two panels: A320 and A320v2), the A380 (FlyByWire A380X) and the
+B747 (Salty 747-8i).
 
 The app has an aircraft picker, a card per aircraft it has a panel for, so that more can be added later. It shows
 the first time, and after that the app opens the aircraft picked last at once (`aircraft=` in `MSFS_PAP.ini`).
@@ -398,9 +439,53 @@ panel, ENG START and the parking brake on their right.
 - The window's place and full screen are kept under keys of its own (`a380.`). Until an aircraft with four engines is
   found it shows "WAITING FOR THE A380X".
 
+### The B747 panel (Salty 747-8i)
+
+Four display slots on the left (2 x 2: PFD, ND, EICAS, LOWER EICAS); on the right the exterior lights along the top,
+under them the radio and the landing gear with the autobrake, then the speed brake, the thrust levers with the fuel
+control switches and the flaps, and at the bottom the parking brake, the seat belts and the rudder trim.
+
+- Lights: LANDING OUTBD, LANDING INBD, RWY TURNOFF, TAXI, BEACON, NAV, STROBE, WING, LOGO. As in the aircraft, OFF is up
+  and ON down. Where the cockpit has a left and a right switch (OUTBD, INBD, RWY TURNOFF) one works both, and shows ON
+  with either lit. BEACON has LWR, OFF and BOTH, and goes a position towards the half clicked. Click them, or drag them.
+- Landing gear: the lever is dragged. As in the cockpit it does not go to UP on the ground.
+- Autobrake: RTO, OFF, DISARM, 1 to 4, MAX AUTO: click a position's name, or drag the knob left or right. The sim does not
+  tell DISARM from OFF, so DISARM shows only when it was chosen on the panel.
+- Radio: VHF L, C and R are COM 1, 2 and 3. The VHF key, or the letters L, C and R, choose the one shown; the wheel over
+  the standby frequency (the lower line) tunes it, 1 MHz a notch left of the point and a channel (25 kHz when spun
+  quickly) right of it; the arrow key swaps it with the active one. MIC chooses the radio to transmit on. The radio
+  shown is the panel's own choice, apart from the cockpit radio's display. A click on the frequency lets you type the
+  standby one: digits without the point, then Enter or the ACT/STBY key; Esc drops it. Zeros at the end may be left out
+  (1215 is 121.500).
+- Parking brake: a click on the handle sets or releases it; pulled down it is set (SET), pushed up released (OFF).
+- Seat belts: OFF, AUTO, ON: click a position's name, or drag the knob left or right. At AUTO the aircraft works the signs
+  by its flaps, gear and altitude. If the aircraft's signs are out of step with the knob, choosing a position puts them
+  right, which can take a second or so.
+- Rudder trim: a click on the knob's left or right half is 0.1 unit, and it goes on while held, a unit a second (two after three seconds). A click on the scale
+  sets it to 0. The cockpit's own seat belt and rudder trim knobs turn along.
+- FUEL CONTROL: a click goes to RUN. CUTOFF takes a double click or a drag down, so that a stray click stops no engine.
+- Four thrust levers, dragged by their handles. The 747 has no detents between IDLE and full, so a handle shows the
+  lever's place in percent. While the 1-4 lamp is lit (at first it is; a click toggles it) all four move together.
+- Reverse: with the lever at IDLE, the small reverse lever in front of (above) its handle is pulled down. In the air, or with the engine
+  stopped, the aircraft holds it at REV IDLE (10 %). Moved together, all four levers have to be at IDLE.
+- Speed brake: DN, ARM, UP. Put down near ARM it goes to ARM, whose name turns green when the spoilers are armed. On the
+  ground the aircraft moves the lever itself: to UP with reverse, to DN with thrust. FLIGHT DETENT is only
+  marked, midway from ARM to UP: no such detent was found in this aircraft.
+- Flaps: 0, 1, 5, 10, 20, 25, 30.
+- Mouse wheel: a thrust lever 2 % a notch (5 when spun quickly), stopping at IDLE; never into reverse, but up out of it
+  to IDLE. The speed brake DN, ARM and then a quarter a notch, the flaps, the lights,
+  the gear lever, the autobrake, the seat belts and the parking brake a position a notch, the rudder trim 0.2 unit; the fuel control
+  switches do not answer the wheel.
+- While the autothrottle moves the levers, one has to be pushed far before manual control takes over (the aircraft's doing).
+- Pop-outs go to their slots by their titles: WTB748_PFD_1, WTB748_MFD_1 (the ND), WTB748_MFD_3 (EICAS), WTB748_MFD_4
+  (LOWER EICAS).
+- The sim's own 747-8i, with the same Working Title avionics, takes the same values and events. The window's place and
+  full screen are kept under keys of its own (`b747.`). Until a 747-8 is found it shows "WAITING FOR THE 747-8".
+
 ### Running
 
-1. Start MSFS 2020 with an aircraft it has a panel for (the FlyByWire A32NX, the Skyhawk G1000 or the FlyByWire A380X).
+1. Start MSFS 2020 with an aircraft it has a panel for (the FlyByWire A32NX, the Skyhawk G1000, the
+   FlyByWire A380X or the Salty 747-8i).
 2. Run `dist\MSFS_PAP\MSFS_PAP.exe` (the first time, pick the aircraft). The panel connects by itself (again after the
    sim restarts) and shows "WAITING FOR MSFS2020" until then. The exe is the whole app and can be copied anywhere;
    it keeps its settings in `MSFS_PAP.ini` beside itself. It carries the SimConnect libraries: each run writes
@@ -425,7 +510,7 @@ folder.
 - `MSFS_PAP.cs`: the whole app, in sections: start (common to all aircraft: the app, settings, libraries, the
   aircraft list and picker), then the A320's: window, controls, overhead (the strip's switches and keys), pop-out
   windows, sim (SimConnect), art (the images of the column and the overhead strip, drawn when the app starts); the
-  last three sections (skyhawk, a380, a320v2) are the C172's, the A380's and the A320v2's panels
+  last four sections (skyhawk, a380, a320v2, b747) are the C172's, the A380's, the A320v2's and the B747's panels
 - `MSFS_PAP.ico`: the app's icon (the exe's and the windows'), embedded in the exe by the build; drawn by
   `icon\MakeIcon.cs`
 - `build.cmd`: the build
