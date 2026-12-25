@@ -181,12 +181,16 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 ### B747 패널 (Salty 747-8i)
 
 왼쪽은 디스플레이 슬롯 4개(2 x 2: PFD, ND, EICAS, LOWER EICAS)이고, 오른쪽 맨 위에 외부 라이트 스위치, 그 아래에
-라디오와 랜딩기어·오토브레이크, 그 아래에 스피드 브레이크, 추력 레버와 연료 스위치, 플랩, 맨 아래에 파킹 브레이크,
-좌석벨트, 러더 트림이 있습니다.
+STAB TRIM과 A/P DISENG, 라디오, 랜딩기어·오토브레이크, 그 아래에 스피드 브레이크, 추력 레버와 연료 스위치, 플랩이 있습니다. 맨 아래는 왼쪽부터
+파킹 브레이크와 좌석벨트, 러더 트림(눈금판 아래에 에일러론 트림과 러더 노브), TCAS입니다.
 
 - 라이트: LANDING OUTBD, LANDING INBD, RWY TURNOFF, TAXI, BEACON, NAV, STROBE, WING, LOGO. 실제처럼 위가 OFF, 아래가
   ON입니다. 조종석에서 좌우로 나뉜 스위치(OUTBD, INBD, RWY TURNOFF)는 하나로 좌우를 함께 켜고 끄며, 한쪽만 켜져 있어도
   ON으로 보입니다. BEACON은 LWR, OFF, BOTH이고 누른 쪽(위/아래)으로 한 칸 움직입니다. 클릭하거나 위아래로 끕니다.
+- STAB TRIM: 조종간의 트림 스위치입니다. 위쪽(NOSE DN)이나 아래쪽(NOSE UP)을 누르고 있는 동안 움직이고 놓으면 멈춥니다.
+  아래 숫자는 EICAS와 같은 단위의 트림 값입니다. 조종석의 스위치도 함께 움직입니다.
+- A/P DISENG: 오토파일럿을 해제합니다. 글자는 오토파일럿이 켜져 있으면 초록색, 해제 경고가 떠 있으면 주황색이고, 이때 한 번
+  더 누르면 경고가 꺼집니다.
 - 랜딩기어: 레버를 위아래로 끕니다. 조종석처럼 지상에서는 UP으로 올라가지 않습니다.
 - 오토브레이크: RTO, OFF, DISARM, 1~4, MAX AUTO. 위치 이름을 클릭하거나 노브를 좌우로 끕니다. 시뮬레이터는 DISARM과
   OFF를 구분하지 않아서, DISARM은 패널에서 골랐을 때만 DISARM으로 보입니다.
@@ -198,20 +202,31 @@ G1000 두 대(PFD, MFD)가 나란히 있고, 창이 세로로 길면 위아래�
 - 파킹 브레이크: 손잡이를 클릭하면 걸리거나 풀립니다. 아래로 당기면 걸리고(SET) 위로 밀면 풀립니다(OFF).
 - 좌석벨트: OFF, AUTO, ON. 위치 이름을 클릭하거나 노브를 좌우로 끕니다. AUTO에서는 기체가 플랩, 기어, 고도를 보고 켜고
   끕니다. 기체의 표시등이 노브와 반대로 어긋나 있으면 위치를 고를 때 함께 맞추므로 1초쯤 걸릴 수 있습니다.
-- 러더 트림: 노브의 왼쪽/오른쪽 절반을 클릭하면 0.1 유닛, 누르고 있으면 초당 1 유닛(3초 뒤부터 2 유닛)씩 움직입니다. 눈금판을 클릭하면 0이 됩니다.
+- 러더 트림: 노브의 왼쪽/오른쪽 절반을 클릭하면 0.1 유닛, 누르고 있으면 초당 1 유닛(3초 뒤부터 2 유닛)씩 움직입니다. 누른 채
+  반대쪽으로 끌면 방향이 바뀝니다(에일러론 트림과 STAB TRIM도 같습니다). 눈금판을 클릭하면 0이 됩니다.
   좌석벨트와 러더 트림은 조종석의 노브도 함께 돌아갑니다.
+- 에일러론 트림: 스위치의 왼쪽(LEFT WING DOWN)/오른쪽(RIGHT WING DOWN) 절반을 클릭하거나 누르고 있습니다. 움직이는 양은 러더
+  트림과 같습니다. 조종석처럼 두 스위치가 함께 움직입니다. 내려가는 날개 쪽에 트림 값이 보이고, 그 숫자를 클릭하면 0이 됩니다.
+- TCAS: 위쪽 노브는 ABV, N, BLW, 아래쪽 노브는 STBY, XPNDR, TA, TA/RA, ALT RPTG OFF입니다. 위치 이름을 클릭하거나 노브를
+  좌우로 끌면 조종석의 노브도 함께 돌아갑니다. 스쿽 코드는 디스플레이를 클릭하고 0~7 숫자 네 개를 친 뒤 Enter로 넣고, Esc로
+  취소합니다.
 - FUEL CONTROL: 클릭하면 RUN이 됩니다. CUTOFF는 실수로 엔진을 끄지 않도록 더블클릭하거나 아래로 끌어야 들어갑니다.
 - 추력 레버 4개: 손잡이를 위아래로 끕니다. 747은 IDLE과 최대 사이에 디텐트가 없어 손잡이에 레버 위치를 %로 보여
-  줍니다. 1-4 램프가 켜져 있으면(처음 상태, 클릭하면 바뀜) 네 개가 함께 움직입니다.
-- 리버스: 레버가 IDLE일 때 손잡이 위쪽(앞쪽)의 작은 리버스 레버를 잡고 아래로 끕니다. 공중이거나 엔진이 꺼져 있으면 기체가
+  줍니다. 위쪽 가운데의 THR 1-4 램프가 켜져 있으면(처음 상태, 클릭하면 바뀜) 네 개가 함께 움직입니다.
+- 리버스: 레버가 IDLE일 때 손잡이 위쪽(앞쪽)의 작은 리버스 레버를 잡고 아래로 끕니다. 위로 끌거나 레버를 클릭하면
+  풀립니다. 공중이거나 엔진이 꺼져 있으면 기체가
   REV IDLE(10%)에서 막습니다. 함께 움직일 때는 네 레버가 모두 IDLE이어야 합니다.
+- 리버스 버튼: 스로틀 쿼드런트의 리버스가 버튼이면 오른쪽 클릭 메뉴의 "리버스 버튼 지정..."에서 왼쪽, 오른쪽 버튼을 차례로
+  누릅니다. TCA Quadrant Boeing이 연결돼 있고 아직 지정하지 않았으면 지상에서 패널을 켤 때 먼저 물어봅니다. 누르고 있는 동안 왼쪽은 1, 2번, 오른쪽은 3, 4번 엔진이 최대 리버스가 되고 놓으면 IDLE로 돌아갑니다. 레버가
+  IDLE일 때만 걸립니다. MSFS 조작 설정에서 같은 버튼에 지정된 리버스 추력 기능은 지우는 것이 좋습니다(남아 있으면 패널이 되돌립니다. 747의 계기가 그 신호를
+  처리하지 않아 좌우가 나뉘지 않고 IDLE로 돌아오지 않습니다).
 - 스피드 브레이크: DN, ARM, UP. ARM 근처에 놓으면 ARM에 맞춰지고, 장전되면 ARM 글자가 초록색이 됩니다. 지상에서
   리버스를 넣으면 UP으로, 추력을 올리면 DN으로 기체가 레버를 움직입니다. FLIGHT DETENT는 표시만 있고
   걸리는 곳은 아닙니다(이 기체에 구현된 것을 찾지 못했습니다). 표시 위치는 ARM과 UP의 중간입니다.
 - 플랩: 0, 1, 5, 10, 20, 25, 30.
 - 마우스 휠: 추력 레버는 2%씩(빠르게 5%씩) 움직이고 IDLE에서 멈춥니다. 리버스는 휠로 넣을 수 없고, 위로 돌리면
   IDLE로 풀립니다. 스피드 브레이크는 DN, ARM, 그 다음 1/4씩, 플랩, 라이트, 랜딩기어, 오토브레이크, 좌석벨트, 파킹 브레이크는
-  한 위치씩, 러더 트림은 0.2 유닛씩 움직입니다. 연료 스위치는 휠로 움직이지 않습니다.
+  한 위치씩, TCAS 노브도 한 위치씩, 러더 트림과 에일러론 트림은 0.2 유닛씩, STAB TRIM은 한 번에 조금씩(위로 돌리면 NOSE DN) 움직입니다. 연료 스위치는 휠로 움직이지 않습니다.
 - 오토스로틀이 레버를 움직이는 동안에는 크게 밀어야 수동 조작으로 넘어갑니다(기체의 동작).
 - 팝업창은 제목(WTB748_PFD_1, WTB748_MFD_1(ND), WTB748_MFD_3(EICAS), WTB748_MFD_4(LOWER EICAS))을 보고 자기
   슬롯으로 갑니다.
@@ -442,12 +457,17 @@ panel, ENG START and the parking brake on their right.
 ### The B747 panel (Salty 747-8i)
 
 Four display slots on the left (2 x 2: PFD, ND, EICAS, LOWER EICAS); on the right the exterior lights along the top,
-under them the radio and the landing gear with the autobrake, then the speed brake, the thrust levers with the fuel
-control switches and the flaps, and at the bottom the parking brake, the seat belts and the rudder trim.
+under them the stabilizer trim with the autopilot disengage button, the radio and the landing gear with the autobrake, then the speed brake, the thrust levers with the fuel
+control switches and the flaps, and at the bottom, from the left, the parking
+brake over the seat belts, the rudder trim (its scale over the aileron trim and the rudder knob) and TCAS.
 
 - Lights: LANDING OUTBD, LANDING INBD, RWY TURNOFF, TAXI, BEACON, NAV, STROBE, WING, LOGO. As in the aircraft, OFF is up
   and ON down. Where the cockpit has a left and a right switch (OUTBD, INBD, RWY TURNOFF) one works both, and shows ON
   with either lit. BEACON has LWR, OFF and BOTH, and goes a position towards the half clicked. Click them, or drag them.
+- STAB TRIM: the yoke's trim switch. It trims while its upper half (NOSE DN) or lower half (NOSE UP) is held and stops when
+  let go. The value under it is in the EICAS's units. The cockpit's switch moves along.
+- A/P DISENG: disengages the autopilot. Its name is green while the autopilot is on, and amber while the disengage warning is
+  up, which another click cancels.
 - Landing gear: the lever is dragged. As in the cockpit it does not go to UP on the ground.
 - Autobrake: RTO, OFF, DISARM, 1 to 4, MAX AUTO: click a position's name, or drag the knob left or right. The sim does not
   tell DISARM from OFF, so DISARM shows only when it was chosen on the panel.
@@ -461,20 +481,33 @@ control switches and the flaps, and at the bottom the parking brake, the seat be
 - Seat belts: OFF, AUTO, ON: click a position's name, or drag the knob left or right. At AUTO the aircraft works the signs
   by its flaps, gear and altitude. If the aircraft's signs are out of step with the knob, choosing a position puts them
   right, which can take a second or so.
-- Rudder trim: a click on the knob's left or right half is 0.1 unit, and it goes on while held, a unit a second (two after three seconds). A click on the scale
+- Rudder trim: a click on the knob's left or right half is 0.1 unit, and it goes on while held, a unit a second (two after three seconds). Dragged back while held, it turns the other way (so do
+  the aileron trim and STAB TRIM). A click on the scale
   sets it to 0. The cockpit's own seat belt and rudder trim knobs turn along.
+- Aileron trim: a click on the switches' left half (LEFT WING DOWN) or right half (RIGHT WING DOWN), or holding it, by the
+  same amounts as the rudder trim. As in the cockpit the two switches move together. The value stands on the side of the
+  wing that goes down; a click on it sets it to 0.
+- TCAS: ABV, N, BLW on the upper knob, STBY, XPNDR, TA, TA/RA, ALT RPTG OFF on the lower one: click a position's name, or
+  drag the knob left or right; the cockpit's knobs turn along. For the squawk, click the display, type four digits 0 to 7
+  and press Enter; Esc drops it.
 - FUEL CONTROL: a click goes to RUN. CUTOFF takes a double click or a drag down, so that a stray click stops no engine.
 - Four thrust levers, dragged by their handles. The 747 has no detents between IDLE and full, so a handle shows the
-  lever's place in percent. While the 1-4 lamp is lit (at first it is; a click toggles it) all four move together.
-- Reverse: with the lever at IDLE, the small reverse lever in front of (above) its handle is pulled down. In the air, or with the engine
+  lever's place in percent. While the THR 1-4 lamp at the top is lit (at first it is; a click toggles it) all four move together.
+- Reverse: with the lever at IDLE, the small reverse lever in front of (above) its handle is pulled down. Pushed up, or clicked, it goes back. In the air, or with the engine
   stopped, the aircraft holds it at REV IDLE (10 %). Moved together, all four levers have to be at IDLE.
+- Reverse buttons: with a throttle quadrant whose reverse is a button, choose "리버스 버튼 지정..." (choose the reverse
+  buttons) in the right-click menu and press the left and then the right one. With a TCA Quadrant Boeing and none chosen
+  yet, the panel asks by itself when it starts on the ground. While held, the left gives engines 1 and 2 full
+  reverse and the right 3 and 4; let go, they return to IDLE. It takes the levers at IDLE. Better remove the reverse thrust
+  function from these buttons in the sim's controls (left there, the panel undoes what it does): the 747's avionics do not handle what it sends, so it neither tells left
+  from right nor returns to IDLE.
 - Speed brake: DN, ARM, UP. Put down near ARM it goes to ARM, whose name turns green when the spoilers are armed. On the
   ground the aircraft moves the lever itself: to UP with reverse, to DN with thrust. FLIGHT DETENT is only
   marked, midway from ARM to UP: no such detent was found in this aircraft.
 - Flaps: 0, 1, 5, 10, 20, 25, 30.
 - Mouse wheel: a thrust lever 2 % a notch (5 when spun quickly), stopping at IDLE; never into reverse, but up out of it
   to IDLE. The speed brake DN, ARM and then a quarter a notch, the flaps, the lights,
-  the gear lever, the autobrake, the seat belts and the parking brake a position a notch, the rudder trim 0.2 unit; the fuel control
+  the gear lever, the autobrake, the seat belts, the parking brake and the TCAS knobs a position a notch, the rudder and aileron trims 0.2 unit, the stabilizer trim a little (up is NOSE DN); the fuel control
   switches do not answer the wheel.
 - While the autothrottle moves the levers, one has to be pushed far before manual control takes over (the aircraft's doing).
 - Pop-outs go to their slots by their titles: WTB748_PFD_1, WTB748_MFD_1 (the ND), WTB748_MFD_3 (EICAS), WTB748_MFD_4

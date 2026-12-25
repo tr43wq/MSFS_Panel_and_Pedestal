@@ -4424,7 +4424,8 @@ static class Sim
         "COM_RADIO_WHOLE_INC", "COM_RADIO_WHOLE_DEC", "COM_RADIO_FRACT_INC", "COM_RADIO_FRACT_DEC",
         "COM2_RADIO_WHOLE_INC", "COM2_RADIO_WHOLE_DEC", "COM2_RADIO_FRACT_INC", "COM2_RADIO_FRACT_DEC",
         "COM3_RADIO_WHOLE_INC", "COM3_RADIO_WHOLE_DEC", "COM3_RADIO_FRACT_INC", "COM3_RADIO_FRACT_DEC",
-        "THROTTLE1_SET", "THROTTLE2_SET", "THROTTLE3_SET", "THROTTLE4_SET", "STROBES_SET", "SET_AUTOBRAKE_CONTROL", "PARKING_BRAKE_SET", "RUDDER_TRIM_SET_EX1" };
+        "THROTTLE1_SET", "THROTTLE2_SET", "THROTTLE3_SET", "THROTTLE4_SET", "STROBES_SET", "SET_AUTOBRAKE_CONTROL", "PARKING_BRAKE_SET", "RUDDER_TRIM_SET_EX1",
+        "AILERON_TRIM_SET_EX1", "AUTOPILOT_OFF" };
     const string ModeSelVar = "L:XMLVAR_ENG_MODE_SEL";
     const string NoPedVar = "L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position";
     const string NavLogoVar = "L:A32NX_LIGHTS_NAV_LOGO", NoseVar = "L:LIGHTING_LANDING_1";
@@ -4921,7 +4922,7 @@ static class Sim
     // ------------------------------------------------------------ the 747-8
     // What its panel shows (B747): the levers as the Working Title avionics keep them (a thrust lever in percent, reverse
     // below 0 down to -25; the speed brake lever 0 .. 16384), as the sim's own throttles are what the avionics command.
-    internal const int B747Count = 43;
+    internal const int B747Count = 53;
     static readonly string[,] B747Vars = {
         {"LEVER_1", "L:WT_Virtual_Throttle_Lever_Pos_1", "percent"}, {"LEVER_2", "L:WT_Virtual_Throttle_Lever_Pos_2", "percent"},
         {"LEVER_3", "L:WT_Virtual_Throttle_Lever_Pos_3", "percent"}, {"LEVER_4", "L:WT_Virtual_Throttle_Lever_Pos_4", "percent"},
@@ -4942,6 +4943,11 @@ static class Sim
         {"SEAT", BeltsVar, "number"}, {"TRIM", "RUDDER TRIM", "degrees"},      // 0 OFF, 1 AUTO, 2 ON; + nose right
         {"PARK", "BRAKE PARKING POSITION", "bool"}, {"SIGNS", "CABIN SEATBELTS ALERT SWITCH", "bool"},
         {"TRIM_SW", "L:XMLVAR_RudderTrim_Switch_1", "number"},      // the cockpit's rudder trim knob: 0 left, 1 let go, 2 right
+        {"ROLL", "AILERON TRIM", "degrees"}, {"ROLL_SW", "L:XMLVAR_AileronTrim_Switch_1", "number"},      // + right wing down; as the rudder's
+        {"CODE", "TRANSPONDER CODE:1", "number"}, {"XPDR", "L:XMLVAR_Transponder_Mode", "number"},      // 0 STBY and ALT RPTG OFF, 1 XPNDR, 2 TA, 3 TA/RA
+        {"XPDR_STATE", "TRANSPONDER STATE:1", "enum"}, {"AIRSPACE", "L:XMLVAR_ATC_AIRSPACE_MODE_ABV_BLW", "number"},      // 1 standby; 0 ABV, 1 N, 2 BLW
+        {"STAB", "ELEVATOR TRIM POSITION", "degrees"}, {"STAB_SW", "L:XMLVAR_ElevatorTrim_Switch_1", "number"},      // the yoke's switch: 0 nose down, 1 let go, 2 nose up
+        {"AP", "AUTOPILOT MASTER", "bool"}, {"AP_WARN", "L:WT_Boeing_Autopilot_Disconnected", "bool"},      // the warning after it went off
     };
     internal const string BeltsVar = "L:WT_SEAT_BELTS_MODE";
     static bool b747;
@@ -9933,8 +9939,9 @@ class A320v2Form : PanelWindow
 // =========================================================================================== b747
 // The panel of the Boeing 747-8 with the Working Title avionics: the Salty 747-8i, and the sim's own it is made from. The
 // displays are on the left (2 x 2): PFD, ND, the upper EICAS, the lower EICAS. On the right the exterior lights
-// in one row, under them the captain's radio and the landing gear and autobrake panel, then the levers, as on the 747's
-// pedestal, and at the bottom the parking brake, the seat belts and the rudder trim:
+// in one row, under them the yoke's stabilizer trim switch and autopilot disengage button, the captain's radio and the landing gear and autobrake panel, then the levers, as on the 747's
+// pedestal, and at the bottom the parking brake over the seat belts, the rudder trim's scale over the aileron trim and the
+// rudder trim knob, and the TCAS panel:
 //   lights          *_LIGHTS_SET / STROBES_SET with a light's index: a click changes a switch, or it is dragged up or down
 //   landing gear    GEAR_UP / GEAR_DOWN, dragged; as in the cockpit not to UP on the ground
 //   autobrake       SET_AUTOBRAKE_CONTROL 0 RTO, 1 OFF and DISARM, 2 .. 5 for 1 .. 4, 6 MAX AUTO: a click on a position's
@@ -9946,12 +9953,21 @@ class A320v2Form : PanelWindow
 //                   the mode asks for changes, so signs once out of step stay the wrong way round, by the cockpit's knob
 //                   too. BeltTick puts them right: a mode there is not (3) counts as one change more. The cockpit's knob
 //                   turns only by its input event, AIRLINER_Knob_Seatbelts, sent along with the mode.
+//   stab trim       the yoke's switch by its input event, HANDLING_ElevatorTrim_1 (0 nose down, 1 let go, 2 nose up), every
+//                   frame while held: it moves the trim itself, about half a degree a second. The value is the EICAS's
+//   A/P disengage   AUTOPILOT_OFF, as the yoke's button; the avionics take it as cancelling the warning with the autopilot off
 //   rudder trim     RUDDER_TRIM_SET_EX1 (this aircraft takes RUDDER_TRIM_SET as -1 .. 1: full travel), -16384 .. 16384 for 10 units NOSE LEFT .. 10 NOSE RIGHT: a tenth by a click on the knob's
 //                   left or right half, and on while held; a click on the scale centres it
-//   parking brake   PARKING_BRAKE_SET 1 / 0: a click changes it, or the handle is pulled down (set) or pushed up
 //                   The cockpit's knob is a switch that springs back, HANDLING_RudderTrim_1 (0 left, 1 let go, 2 right):
 //                   turned along with the panel's, and sent every frame, as it lets itself go within 0.1 s otherwise. It trims
 //                   too, slowly, so the panel's value is sent once more at the end.
+//   aileron trim    the same with AILERON_TRIM_SET_EX1 and HANDLING_AileronsTrim_1: + is the right wing down. The cockpit has
+//                   two switches for it, drawn here and turned together; a click on the value centres it
+//   parking brake   PARKING_BRAKE_SET 1 / 0: a click changes it, or the handle is pulled down (set) or pushed up
+//   TCAS            ABV, N, BLW and the transponder's mode by the cockpit's knobs, AIRLINER_Atc_airspace_selector_knob (0 .. 2)
+//                   and AIRLINER_ATC_Mode (0 STBY, 1 XPNDR, 2 TA, 3 TA/RA, 4 ALT RPTG OFF), which set the variables the
+//                   avionics read and the transponder: as the autobrake. A click on the squawk's window, four digits 0 .. 7
+//                   and Enter set it (XPNDR_SET with the code as BCO16)
 //   fuel control    FUELSYSTEM_VALVE_OPEN / CLOSE, valve 5 .. 8: a click only to RUN; to CUTOFF a double click or dragged
 //                   down (a stray click must not stop an engine)
 //   speed brake     SPOILERS_SET 0 .. 16384, the lever itself (L:WT_SPEEDBRAKE_LEVER_POS): DN, the armed range 410 .. 1230
@@ -9959,13 +9975,14 @@ class A320v2Form : PanelWindow
 //                   move it themselves: to UP with reverse on the ground, to DN with thrust on the ground
 //   thrust levers   THROTTLE1 .. 4_SET, 0 .. 16384 from IDLE to full. The 747 has no detents between them. While the 1-4
 //                   lamp is lit (on at start, a click toggles it) any lever moves all four
-//   reverse levers  one per lever, in front of its handle, pulled back towards it with the lever at IDLE: the same event, 0 .. -16384 (the
-//                   aircraft's own input event takes a negative value as the part of the reverse lever's travel). In the
+//   reverse levers  one per lever, in front of its handle, pulled back towards it with the lever at IDLE: the same event, 0 .. -4096:
+//                   the avionics end the lever's way there (THROTTLE LOWER LIMIT, -25 %). A click on one in reverse
+//                   puts it back. A quadrant's buttons do it as well (ReverseButtons). In the
 //                   air, or with the engine stopped, the avionics hold them at the interlock, a tenth of the way
 //   flaps           FLAPS_INCR / FLAPS_DECR, one per notch: 0 1 5 10 20 25 30
 //   mouse wheel     a lever 2 % a notch (5 when spun quickly), stopping at IDLE; out of reverse to IDLE, never into it; the
 //                   speed brake DN, ARM and then a quarter a notch; the flaps, the lights, the gear lever and the
-//                   autobrake, the seat belts and the parking brake a position a notch, the rudder trim 0.2; not the fuel control; standby 1 MHz left of its point, a channel (25 kHz spun quickly) right of it
+//                   autobrake, the seat belts, the parking brake and TCAS a position a notch, the trims 0.2 and the stabilizer trim a moment; not the fuel control; standby 1 MHz left of its point, a channel (25 kHz spun quickly) right of it
 // The levers are drawn where the sim has them. While the autothrottle drives them the avionics take a lever's movement
 // only as an override: it goes on moving them until it has been pushed far enough.
 static class B747
@@ -9973,8 +9990,9 @@ static class B747
     public const float W = 1920, H = 1080, DISP = 1080;             // the displays take the square on the left
     public static readonly string[] Displays = { "PFD", "ND", "EICAS", "LOWER EICAS" };
     public static readonly RectangleF Live = new RectangleF(DISP, 0, W - DISP, H);     // what changes with the sim's values
-    static readonly RectangleF LightPlate = new RectangleF(1088, 8, 824, 142), RadioPlate = new RectangleF(1088, 158, 468, 170),
-        GearPlate = new RectangleF(1564, 158, 348, 170), Plate = new RectangleF(1088, 336, 824, 610), CabinPlate = new RectangleF(1088, 954, 824, 118);
+    static readonly RectangleF LightPlate = new RectangleF(1088, 8, 824, 142), YokePlate = new RectangleF(1088, 158, 124, 170), RadioPlate = new RectangleF(1220, 158, 336, 170),
+        GearPlate = new RectangleF(1564, 158, 348, 170), Plate = new RectangleF(1088, 336, 824, 498),
+        CabinPlate = new RectangleF(1088, 842, 200, 230), TrimPlate = new RectangleF(1296, 842, 330, 230), TcasPlate = new RectangleF(1634, 842, 278, 230);
 
     // the exterior lights, as on the overhead: OFF is up and ON down, and BEACON has LWR, OFF and BOTH. One switch works the
     // left and the right light where the cockpit has a switch for each. Vars: what tells that it is on (any of them)
@@ -10011,8 +10029,8 @@ static class B747
 
     // the thrust levers: centres, y of IDLE, the way up to full; a reverse lever stands REV_UP over the handle, and is pulled
     // back REV_LEN towards it
-    const float LX1 = 1384, LDX = 98, IDLE_Y = 772, TRAVEL = 276, HW = 44, HH = 30, REV_UP = 96, REV_LEN = 46, REV_HW = 34, REV_HH = 19;
-    public const double Interlock = 0.1;
+    const float LX1 = 1320, LDX = 118, IDLE_Y = 668, TRAVEL = 210, HW = 54, HH = 32, REV_UP = 96, REV_LEN = 46, REV_HW = 43, REV_HH = 19;
+    public const double Interlock = 0.1, FullReverse = 4096;      // the event's value at full reverse: a quarter of the forward one
     static float X(int e) { return LX1 + (e - 1) * LDX; }
     public static float LeverY(int e) { return (float)(IDLE_Y - Math.Max(0, Lever(e)) * TRAVEL); }
     public static float ReverseY(int e) { return (float)(LeverY(e) - REV_UP + Math.Max(0, -Lever(e)) * REV_LEN); }
@@ -10023,11 +10041,11 @@ static class B747
     // a lever: 0 IDLE .. 1 full, and 0 .. -1 its reverse lever's travel, which is a quarter of the forward one in the sim
     public static double Lever(int e) { double v = N("LEVER_" + e) / 100; return v >= 0 ? Math.Min(1, v) : Math.Max(-1, v * 4); }
 
-    // speed brake (centre x, y of DN, of the end of the armed range and of UP), flaps (centre x, y of each position)
-    const float SBX = 1240, SB_Y0 = 416, SB_YA = 484, SB_Y1 = 860, FLX = 1812;
+    // speed brake (centre x, its names' x, y of DN, of the end of the armed range and of UP), flaps (centre x, y of each position)
+    const float SBX = 1216, SBT = 1148, SB_Y0 = 412, SB_YA = 474, SB_Y1 = 760, FLX = 1812;
     public const double ArmFrom = 410, ArmAt = 820, ArmTo = 1230, Up = 16384;
     static readonly string[] FlapNames = { "0", "1", "5", "10", "20", "25", "30" };
-    static readonly float[] FlapY = { 412, 462, 518, 582, 676, 772, 860 };
+    static readonly float[] FlapY = { 400, 444, 492, 548, 630, 713, 790 };
     public static readonly int LastFlap = FlapNames.Length - 1;
     public static double Brake { get { return Math.Max(0, Math.Min(Up, N("SPEEDBRAKE"))); } }
     static float YOf(double raw) { return (float)(raw <= ArmTo ? SB_Y0 + raw / ArmTo * (SB_YA - SB_Y0) : SB_YA + (raw - ArmTo) / (Up - ArmTo) * (SB_Y1 - SB_YA)); }
@@ -10066,17 +10084,19 @@ static class B747
     // the radio: the one shown (1 .. 3: VHF L, C, R), its window with active over standby, the keys
     public static int Radio = 1;
     static readonly string[] Sides = { "L", "C", "R" };
-    static readonly RectangleF Window = new RectangleF(1144, 168, 404, 88), SwapKey = new RectangleF(1100, 191, 34, 40), VhfKey = new RectangleF(1100, 274, 70, 38);
-    const float FX = 1440, ACT_Y = 191, STBY_Y = 234, LED_X = 1192, LED_DX = 26;
-    static RectangleF MicKey(int n) { return new RectangleF(1310 + (n - 1) * 80, 274, 74, 38); }
+    static readonly RectangleF Window = new RectangleF(1270, 168, 278, 88), SwapKey = new RectangleF(1229, 191, 34, 40), VhfKey = new RectangleF(1229, 274, 52, 38);
+    const float FX = 1460, ACT_Y = 191, STBY_Y = 234, LED_X = 1296, LED_DX = 21;
+    static RectangleF MicKey(int n) { return new RectangleF(1386 + (n - 1) * 55, 274, 52, 38); }
     public static bool Mhz(PointF p) { return p.X < FX; }
-    // the standby frequency typed by the keyboard: what is typed (null when nothing is), and that it cannot be set
+    // the standby frequency or the squawk typed by the keyboard: what is typed (null when nothing is), and that it cannot be set
     public static string Typed;
-    public static bool Bad;
+    public static bool Bad, TypedCode;      // TypedCode: it is the squawk that is typed
+    public static void TypeStart(bool code) { Typed = ""; Bad = false; TypedCode = code; }
     public static void TypeStop() { Typed = null; Bad = false; }
     public static void Type(char c)
     {
         if (c == '\b') { if (Typed.Length > 0) Typed = Typed.Substring(0, Typed.Length - 1); }
+        else if (TypedCode) { if (c < '0' || c > '7') return; if (Typed.Length < 4) Typed += c; }
         else if (c >= '0' && c <= '9')
         {
             if (Typed == "" && (c == '2' || c == '3')) Typed = "1";      // 1 comes by itself: 121.5 by 2 1 5
@@ -10089,6 +10109,13 @@ static class B747
     public static void TypeEnter()
     {
         if (Typed == "") { TypeStop(); return; }
+        if (TypedCode)
+        {
+            if (Typed.Length < 4) { Bad = true; return; }
+            Sim.AppSend("XPNDR_SET", Convert.ToInt32(Typed, 16));      // BCO16: 1200 is 0x1200
+            TypeStop();
+            return;
+        }
         int khz = int.Parse(Typed.PadRight(6, '0'), CultureInfo.InvariantCulture);
         if (Typed.Length < 3 || khz < 118000 || khz > 136990 || khz % 5 != 0 || khz % 25 == 20) { Bad = true; return; }
         SetStandby(khz);
@@ -10113,10 +10140,10 @@ static class B747
     }
 
     // the parking brake handle (centre x, y of off and of set), the seat belt selector (OFF, AUTO, ON), the rudder trim's scale and knob, the fuel control switches
-    const float PX = 1238, POFF = 994, PSET = 1026, SX = 1390, SY = 1030, SR = 28, TX = 1828, TY = 1013, TR = 43, TC = 1614, TU = 10.4f, FUEL_Y = 908;
+    const float PX = 1238, POFF = 882, PSET = 914, SX = 1188, SY = 1034, SR = 28, TX = 1540, TY = 1013, TR = 43, TC = 1461, TU = 13.5f, FUEL_Y = 796;
     static readonly string[] SeatNames = { "OFF", "AUTO", "ON" };
     static readonly float[] SeatAngle = { -65, 0, 65 };
-    static readonly PointF[] SeatAt = { new PointF(1332, 1011), new PointF(1390, 981), new PointF(1443, 1011) };
+    static readonly PointF[] SeatAt = { new PointF(1130, 1015), new PointF(1188, 985), new PointF(1241, 1015) };
     public static bool Parked { get { return N("PARK") > 0.5; } }
     static float ParkY { get { return Parked ? PSET : POFF; } }
     public static int Seat
@@ -10156,10 +10183,133 @@ static class B747
         if (step == beltsTo) Sim.AppSend("B:AIRLINER_Knob_Seatbelts", step);      // the cockpit's knob, not by the steps on the way
         beltsAt = unchecked(now + (beltsWay.Count > 0 ? 400 : 700));
     }
-    static readonly RectangleF TrimScale = new RectangleF(1494, 965, 240, 96);
-    public static double Trim { get { return Math.Max(-10, Math.Min(10, N("TRIM"))); } }      // units, + nose right
-    public static int TrimDir;           // the way the panel turns the knob: -1 left, 1 right
-    static int KnobDir { get { return TrimDir != 0 || !Feed.Values.ContainsKey("TRIM_SW") ? TrimDir : Math.Max(-1, Math.Min(1, (int)Math.Round(N("TRIM_SW")) - 1)); } }
+    static readonly RectangleF TrimScale = new RectangleF(1306, 852, 310, 96);
+    // the rudder or the aileron trim, in units, + to the right, and the cockpit's control for it, which works on its own as well:
+    // it springs back by itself, so it is sent every frame while the panel's is held, and let go afterwards
+    public sealed class Trimmer
+    {
+        readonly string key, event_, input;
+        const int Shown = 350;                 // ms a click or a notch keeps it turned
+        double to;                             // the trim last asked for
+        int taken, stepped, turned;            // when it was taken, last moved the trim, was last turned
+        public int Dir;                        // the way the panel turns it: -1 left, 1 right
+        public Trimmer(string key, string ev, string input) { this.key = key; event_ = ev; this.input = "B:" + input; }
+        public double Units { get { return Math.Max(-10, Math.Min(10, N(key))); } }
+        // the way it is drawn turned: the panel's, else the cockpit's
+        public int Shows { get { return Dir != 0 || !Feed.Values.ContainsKey(key + "_SW") ? Dir : Math.Max(-1, Math.Min(1, (int)Math.Round(N(key + "_SW")) - 1)); } }
+        public void Start() { to = Units; }      // from here on what was asked for: the sim's reading lags behind
+        public void Take(int dir) { Start(); Turn(dir); }
+        public void Turn(int dir) { taken = Environment.TickCount; Nudge(dir, 0.1); }
+        public void Nudge(int dir, double by)
+        {
+            turned = Environment.TickCount;
+            if (dir != Dir) { Dir = dir; for (int i = 0; i < 2; i++) Sim.AppSend(input, dir + 1); }      // the second starts its timer
+            Set(to + dir * by);
+        }
+        public void Zero() { Start(); Set(0); }
+        void Set(double units)
+        {
+            units = Math.Max(-10, Math.Min(10, Math.Round(units, 1)));
+            if (Math.Abs(units - to) < 0.001) return;
+            to = units;
+            Send();
+        }
+        void Send() { Sim.AppSend(event_, Math.Round(to / 10 * 16384)); }
+        // every frame; a unit a second while it is held, two after three seconds. True: it was let go
+        public bool Tick(bool held)
+        {
+            if (Dir == 0) return false;
+            int now = Environment.TickCount, since = unchecked(now - taken);
+            if (!held && unchecked(now - turned) >= Shown) { LetGo(); return true; }
+            Sim.AppSend(input, Dir + 1);
+            if (held && since > 350 && unchecked(now - stepped) >= (since < 3000 ? 95 : 45)) { stepped = now; Set(to + Dir * 0.1); }
+            return false;
+        }
+        // the button is up: after a click it stays turned for a moment, else it goes at once
+        public void Released() { turned = unchecked(Environment.TickCount - (Environment.TickCount - taken > Shown ? Shown : 0)); }
+        public void LetGo()
+        {
+            if (Dir == 0) return;
+            Dir = 0;
+            Sim.AppSend(input, 1);
+            Send();
+        }
+    }
+    public static readonly Trimmer Rudder = new Trimmer("TRIM", "RUDDER_TRIM_SET_EX1", "HANDLING_RudderTrim_1"), Roll = new Trimmer("ROLL", "AILERON_TRIM_SET_EX1", "HANDLING_AileronsTrim_1");
+
+    // the aileron trim's two switches (centre x, their y), which move together, and the readout under the side that is down
+    const float RX = 1376, RY1 = 1002, RY2 = 1037, RR = 13, RL = 1322, RD = 1430, ROLL_Y = 1053;
+
+    // the yoke's stabilizer trim switch (its box) and autopilot disengage button (centre). The switch springs back by itself, as
+    // the trims' (Trimmer), but trims by itself as well while it is held
+    static readonly RectangleF StabBox = new RectangleF(1101, 200, 46, 88);
+    const float DX = 1181, DY = 252, DR = 21;
+    public static int StabDir, StabUntil;      // -1 nose down, 1 nose up; at least until when
+    // how they are drawn: a click shows for LookFor ms, longer than it works
+    const int LookFor = 260;
+    static int stabLook, stabLookUntil, apLookUntil, look;
+    static bool apHeld, apLook;
+    static float stabAt;                 // where the switch is drawn: -1 up (nose down) .. 1 down
+    static int StabShows
+    {
+        get
+        {
+            if (StabDir != 0) return StabDir;
+            if (stabLook != 0) return stabLook;
+            return Feed.Values.ContainsKey("STAB_SW") ? Math.Max(-1, Math.Min(1, (int)Math.Round(N("STAB_SW")) - 1)) : 0;
+        }
+    }
+    public static void DisengagePress() { apHeld = apLook = true; apLookUntil = unchecked(Environment.TickCount + LookFor); }
+    public static void DisengageUp() { apHeld = false; }
+    // every frame: true when one of them is to be drawn otherwise
+    public static bool Looks()
+    {
+        int now = Environment.TickCount;
+        if (stabLook != 0 && StabDir == 0 && unchecked(now - stabLookUntil) >= 0) stabLook = 0;
+        if (apLook && !apHeld && unchecked(now - apLookUntil) >= 0) apLook = false;
+        int is_ = StabShows * 2 + (apLook ? 1 : 0);
+        float to = StabShows, was = stabAt;
+        stabAt = Math.Abs(to - stabAt) < 0.04f ? to : stabAt + (to - stabAt) * 0.55f;
+        if (is_ == look) return stabAt != was;
+        look = is_;
+        return true;
+    }
+    public static void StabTurn(int dir)
+    {
+        StabUntil = unchecked(Environment.TickCount + 120);
+        stabLook = dir;
+        stabLookUntil = unchecked(Environment.TickCount + LookFor);
+        if (dir == StabDir) return;
+        StabDir = dir;
+        Sim.AppSend("B:HANDLING_ElevatorTrim_1", dir + 1);
+    }
+    // every frame: held on, or let go
+    public static bool StabTick(bool held)
+    {
+        if (StabDir == 0) return false;
+        if (!held && unchecked(Environment.TickCount - StabUntil) >= 0) { StabLetGo(); return true; }
+        Sim.AppSend("B:HANDLING_ElevatorTrim_1", StabDir + 1);
+        return false;
+    }
+    public static void StabLetGo()
+    {
+        if (StabDir == 0) return;
+        StabDir = 0;
+        Sim.AppSend("B:HANDLING_ElevatorTrim_1", 1);
+    }
+    // in the units of the EICAS
+    static double StabUnits { get { return Math.Max(0, Math.Min(15, (N("STAB") + 9.5454) / 24.5454 * 15)); } }
+
+    // TCAS: the airspace selector (centre, positions ABV, N, BLW), the squawk's window, the mode knob
+    const float TAX = 1704, TAY = 918, TAR = 26, MX = 1773, MY = 1026, MR = 32;
+    static readonly string[] AirNames = { "ABV", "N", "BLW" }, ModeNames = { "STBY", "XPNDR", "TA", "TA/RA", "ALT RPTG|OFF" };
+    static readonly float[] ModeAngle = { -80, -40, 0, 40, 80 };
+    static readonly PointF[] AirAt = { new PointF(1656, 900), new PointF(1704, 874), new PointF(1752, 900) },
+        ModeAt = { new PointF(1704, 1018), new PointF(1715, 987), new PointF(1773, 970), new PointF(1833, 987), new PointF(1854, 1012) };
+    static readonly RectangleF CodeWindow = new RectangleF(1774, 876, 128, 60);
+    public static int Airspace { get { return (int)Math.Max(0, Math.Min(2, Math.Round(N("AIRSPACE")))); } }
+    // the avionics keep 0 for STBY and for ALT RPTG OFF: the transponder's own state tells them apart
+    public static int Mode { get { int m = (int)Math.Max(0, Math.Min(3, Math.Round(N("XPDR")))); return m > 0 ? m : N("XPDR_STATE") < 1.5 ? 0 : 4; } }
     static float FuelX(int e) { return X(e) - 14; }
     public static bool Run(int e) { return N("FUEL_" + e) > 0.5; }
 
@@ -10171,8 +10321,8 @@ static class B747
     // four engines and the 747-8's span (224 ft): the A380 has four as well
     public static bool Found { get { return N("ENGINES") == 4 && Math.Abs(N("SPAN") - 224) < 8; } }
 
-    public enum Part { None, Lever, Reverse, Sync, SpeedBrake, Flaps, Light, Gear, AutoBrake, Swap, Vhf, Mic, Tune, Seat, Trim, TrimZero, Fuel, Park, TypeIn }
-    static readonly RectangleF SyncLamp = new RectangleF(1496, 344, 70, 27);
+    public enum Part { None, Lever, Reverse, Sync, SpeedBrake, Flaps, Light, Gear, AutoBrake, Swap, Vhf, Mic, Tune, Seat, Trim, TrimZero, Fuel, Park, TypeIn, Roll, RollZero, Airspace, Mode, Code, Stab, Disengage }
+    static readonly RectangleF SyncLamp = new RectangleF(1473, 342, 48, 36);
     static bool Near(PointF p, float x, float y, float w, float h) { return Math.Abs(p.X - x) <= w && Math.Abs(p.Y - y) <= h; }
 
     // the light switch at p (from 1), 0 for none; whether p is on its upper half
@@ -10190,11 +10340,13 @@ static class B747
         if (Near(p, GX, GearY, 28, 28)) return Part.Gear;
         if (Near(p, AX, AY, AR, AR)) return Part.AutoBrake;
         for (int i = 0; i < AutoAt.Length; i++) if (Near(p, AutoAt[i].X, AutoAt[i].Y, i == 2 ? 27 : i == 7 ? 20 : i < 2 ? 18 : 12, i == 7 ? 19 : 13)) { e = i + 1; return Part.AutoBrake; }
+        if (StabBox.Contains(p)) { e = p.Y < StabBox.Y + StabBox.Height / 2 ? 1 : 2; return Part.Stab; }
+        if (Near(p, DX, DY, DR, DR)) return Part.Disengage;
         if (SwapKey.Contains(p)) return Part.Swap;
         if (VhfKey.Contains(p)) return Part.Vhf;
         for (e = 1; e <= 3; e++)
         {
-            if (Near(p, LED_X + (e - 1) * LED_DX, 293, 13, 20)) return Part.Vhf;
+            if (Near(p, LED_X + (e - 1) * LED_DX, 293, 10, 20)) return Part.Vhf;
             if (MicKey(e).Contains(p)) return Part.Mic;
         }
         e = 0;
@@ -10203,6 +10355,13 @@ static class B747
         for (int i = 0; i < 3; i++) if (Near(p, SeatAt[i].X, SeatAt[i].Y, 22, 12)) { e = i + 1; return Part.Seat; }
         if (Near(p, TX, TY, TR, TR)) { e = p.X < TX ? 1 : 2; return Part.Trim; }
         if (TrimScale.Contains(p)) return Part.TrimZero;
+        if (Near(p, RX, (RY1 + RY2) / 2, 32, 38)) { e = p.X < RX ? 1 : 2; return Part.Roll; }
+        if (RollText != "" && Near(p, RollX, ROLL_Y, 20, 12)) return Part.RollZero;
+        if (CodeWindow.Contains(p)) return Part.Code;
+        if (Near(p, TAX, TAY, TAR, TAR)) return Part.Airspace;
+        for (int i = 0; i < 3; i++) if (Near(p, AirAt[i].X, AirAt[i].Y, 20, 12)) { e = i + 1; return Part.Airspace; }
+        if (Near(p, MX, MY, MR, MR)) return Part.Mode;
+        for (int i = 0; i < 5; i++) if (Near(p, ModeAt[i].X, ModeAt[i].Y + (i == 4 ? 7 : 0), i == 4 ? 31 : i == 2 ? 14 : 25, i == 4 ? 16 : 12)) { e = i + 1; return Part.Mode; }
         if (p.Y <= 213 && Window.Contains(p)) return Part.TypeIn;
         if (p.Y > 213 && Window.Contains(p)) { e = Mhz(p) ? 1 : 2; return Part.Tune; }
         return Part.None;
@@ -10235,12 +10394,15 @@ static class B747
         {
             Part part = RowAt(p, out e);
             if (GearPlate.Contains(p)) { e = 0; return p.X < 1636 ? Part.Gear : p.X > 1702 ? Part.AutoBrake : Part.None; }
-            if (CabinPlate.Contains(p)) { e = 0; return p.X < 1290 ? Part.Park : p.X < 1482 ? Part.Seat : Part.Trim; }
+            if (CabinPlate.Contains(p)) { e = 0; return p.Y < 955 ? Part.Park : Part.Seat; }
+            if (YokePlate.Contains(p)) { e = 0; return p.X < StabBox.Right + 6 ? Part.Stab : Part.None; }
+            if (TrimPlate.Contains(p)) { e = 0; return p.Y > 955 && p.X < 1453 ? Part.Roll : Part.Trim; }
+            if (TcasPlate.Contains(p)) { e = 0; return p.Y > 955 ? Part.Mode : p.X < CodeWindow.Left ? Part.Airspace : Part.None; }
             return part == Part.Tune ? part : Part.None;
         }
-        if (p.Y > Plate.Top && p.Y < 896)
+        if (p.Y > Plate.Top && p.Y < 820)
         {
-            if (p.Y < 842) for (e = 1; e <= 4; e++) if (Math.Abs(p.X - X(e)) <= HW) return Part.Lever;
+            if (p.Y < 738) for (e = 1; e <= 4; e++) if (Math.Abs(p.X - X(e)) <= HW) return Part.Lever;
             e = 0;
             if (Math.Abs(p.X - SBX) <= 40) return Part.SpeedBrake;
             if (Math.Abs(p.X - FLX) <= 60) return Part.Flaps;
@@ -10277,6 +10439,12 @@ static class B747
         A380.Box(g, new RectangleF(x - w / 2, y0, w, y1 - y0), 5, Color.FromArgb(10, 10, 11), Color.FromArgb(70, 73, 78), 2);
         A380.Line(g, Color.FromArgb(104, 108, 114), 1, x + w / 2 + 1.5f, y0 + 6, x + w / 2 + 1.5f, y1 - 6);
     }
+    // a tick of a knob's scale
+    static void Tick(Graphics g, float x, float y, float angle, float from, float to)
+    {
+        float sx = (float)Math.Sin(angle * Math.PI / 180), sy = -(float)Math.Cos(angle * Math.PI / 180);
+        A380.Line(g, Ink, 2, x + sx * from, y + sy * from, x + sx * to, y + sy * to);
+    }
     // the double bar that marks a position
     static void Bars(Graphics g, float x, float y, float w, Color c)
     {
@@ -10300,7 +10468,7 @@ static class B747
         A380.Line(g, line, 2, cell, 0, cell, H);
         A380.Line(g, line, 2, 0, cell, DISP, cell);
 
-        foreach (RectangleF plate in new[] { LightPlate, RadioPlate, CabinPlate, GearPlate }) Panel(g, plate, 8);
+        foreach (RectangleF plate in new[] { LightPlate, YokePlate, RadioPlate, CabinPlate, GearPlate, TcasPlate, TrimPlate }) Panel(g, plate, 8);
         Text(g, "LANDING", (Lights[0].X + Lights[1].X) / 2, 24, 14, Ink);
         A380.Line(g, Ink, 1.5f, 1104, 24, 1142, 24); A380.Line(g, Ink, 1.5f, 1104, 24, 1104, 32);
         A380.Line(g, Ink, 1.5f, 1218, 24, 1256, 24); A380.Line(g, Ink, 1.5f, 1256, 24, 1256, 32);
@@ -10324,42 +10492,54 @@ static class B747
             float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a);
             A380.Line(g, Ink, 2, AX + sx * (AR + 5), AY + sy * (AR + 5), AX + sx * (AR + 15), AY + sy * (AR + 15));
         }
-        Text(g, "ACT", 1117, 180, 13, Ink); Text(g, "STBY", 1117, 245, 13, Ink);
+        Text(g, "STAB TRIM", 1124, 172, 12, Ink);
+        Text(g, "ACT", 1246, 180, 13, Ink); Text(g, "STBY", 1246, 245, 13, Ink);
         A380.Box(g, Window, 5, Color.FromArgb(14, 10, 8), Color.FromArgb(24, 21, 19), 3);
-        A380.Line(g, Edge, 1.5f, 1262, 272, 1262, 314);
-        Text(g, "MIC", 1286, 294, 14, Ink);
+        A380.Line(g, Edge, 1.5f, 1351, 272, 1351, 314);
+        Text(g, "MIC", 1369, 294, 12, Ink);
 
         // the seat belt selector and the rudder trim
-        Text(g, "SEATBELTS", SX, 965, 14, Ink);
+        Text(g, "SEATBELTS", SX, 969, 14, Ink);
         foreach (float a in SeatAngle)
         {
             float sx = (float)Math.Sin(a * Math.PI / 180), sy = -(float)Math.Cos(a * Math.PI / 180);
             A380.Line(g, Ink, 2, SX + sx * (SR + 3), SY + sy * (SR + 3), SX + sx * (SR + 12), SY + sy * (SR + 12));
         }
-        foreach (float x in new[] { 1290f, 1482f }) A380.Line(g, Edge, 1.5f, x, CabinPlate.Top + 10, x, CabinPlate.Bottom - 10);
+        A380.Line(g, Edge, 1.5f, CabinPlate.Left + 10, 955, CabinPlate.Right - 10, 955);
+        A380.Line(g, Edge, 1.5f, 1453, 960, 1453, TrimPlate.Bottom - 10);
         A380.Box(g, TrimScale, 4, Color.FromArgb(38, 38, 40), Color.FromArgb(18, 17, 16), 3);
-        Text(g, "RUDDER TRIM", TC, 977, 13, Color.White);
+        Text(g, "RUDDER TRIM", TC, 864, 13, Color.White);
         for (int i = -10; i <= 10; i++)
         {
-            A380.Line(g, Color.White, 1.5f, TC + i * TU, i % 5 == 0 ? 1004 : 1010, TC + i * TU, 1019);
-            if (i % 5 == 0) Text(g, Math.Abs(i).ToString(), TC + i * TU, 995, 13, Color.White);
+            A380.Line(g, Color.White, 1.5f, TC + i * TU, i % 5 == 0 ? 891 : 897, TC + i * TU, 906);
+            if (i % 5 == 0) Text(g, Math.Abs(i).ToString(), TC + i * TU, 882, 13, Color.White);
         }
-        Text(g, "NOSE LEFT", 1538, 1051, 12, Color.White); Text(g, "UNITS", TC, 1051, 12, Color.White); Text(g, "NOSE RIGHT", 1689, 1051, 12, Color.White);
-        Text(g, "NOSE", 1762, 1006, 12, Ink); Text(g, "LEFT", 1762, 1020, 12, Ink); Text(g, "NOSE", 1891, 1006, 12, Ink); Text(g, "RIGHT", 1891, 1020, 12, Ink);
+        Text(g, "NOSE LEFT", 1354, 938, 12, Color.White); Text(g, "UNITS", TC, 938, 12, Color.White); Text(g, "NOSE RIGHT", 1564, 938, 12, Color.White);
+        Text(g, "NOSE", TX - 65, 1006, 12, Ink); Text(g, "LEFT", TX - 65, 1020, 12, Ink); Text(g, "NOSE", TX + 64, 1006, 12, Ink); Text(g, "RIGHT", TX + 64, 1020, 12, Ink);
+
+        // TCAS: the ticks of its two knobs, the squawk's window; the aileron trim's names
+        Text(g, "TCAS", TAX, 857, 14, Ink);
+        foreach (float a in SeatAngle) Tick(g, TAX, TAY, a, TAR + 3, TAR + 10);
+        foreach (float a in ModeAngle) Tick(g, MX, MY, a, MR + 3, MR + 11);
+        A380.Box(g, CodeWindow, 5, Color.FromArgb(14, 10, 8), Color.FromArgb(24, 21, 19), 3);
+        Text(g, "AILERON", RX, 967, 14, Ink);
+        string[] left = { "LEFT", "WING", "DOWN" }, right = { "RIGHT", "WING", "DOWN" };
+        for (int i = 0; i < 3; i++) { Text(g, left[i], RL, 1003 + 14 * i, 12, Ink); Text(g, right[i], RD, 1003 + 14 * i, 12, Ink); }
+        foreach (float y in new[] { 977f, 1057f }) A380.Box(g, new RectangleF(RX - 30, y, 60, 5), 2, Color.FromArgb(10, 10, 11), Color.FromArgb(34, 26, 21), 1);
 
         // the parking brake: its placard and the handle's slot
-        A380.Box(g, new RectangleF(1102, 968, 96, 66), 4, Color.FromArgb(70, 48, 37), Edge, 1.2f);
-        Text(g, "PARKING", 1150, 982, 15, Ink); Text(g, "BRAKE", 1150, 1001, 15, Ink); Text(g, "PULL", 1150, 1020, 15, Ink);
-        A380.Box(g, new RectangleF(PX - 6, 978, 12, 82), 6, Color.FromArgb(10, 10, 11), Color.FromArgb(52, 35, 27), 2);
+        A380.Box(g, new RectangleF(1102, 856, 96, 66), 4, Color.FromArgb(70, 48, 37), Edge, 1.2f);
+        Text(g, "PARKING", 1150, 870, 15, Ink); Text(g, "BRAKE", 1150, 889, 15, Ink); Text(g, "PULL", 1150, 908, 15, Ink);
+        A380.Box(g, new RectangleF(PX - 6, 866, 12, 82), 6, Color.FromArgb(10, 10, 11), Color.FromArgb(52, 35, 27), 2);
 
         // the quadrant
         Panel(g, Plate, 14);
-        foreach (float x in new[] { 1312f, 1738f }) A380.Line(g, Color.FromArgb(52, 35, 27), 2, x, Plate.Top + 10, x, Plate.Bottom - 10);
+        foreach (float x in new[] { 1256f, 1738f }) A380.Line(g, Color.FromArgb(52, 35, 27), 2, x, Plate.Top + 10, x, Plate.Bottom - 10);
 
         Slot(g, SBX, SB_Y0 - 30, SB_Y1 + 30, 14);
-        Text(g, "DN", 1164, SB_Y0 - 16, 18, Ink); Bars(g, 1164, SB_Y0, 44, Ink);
-        Text(g, "FLIGHT", 1164, YOf(Quarter(2)) - 17, 18, Ink); Bars(g, 1164, YOf(Quarter(2)), 58, Ink); Text(g, "DETENT", 1164, YOf(Quarter(2)) + 19, 18, Ink);
-        Text(g, "UP", 1164, SB_Y1 - 16, 18, Ink); Bars(g, 1164, SB_Y1, 44, Ink);
+        Text(g, "DN", SBT, SB_Y0 - 16, 18, Ink); Bars(g, SBT, SB_Y0, 44, Ink);
+        Text(g, "FLIGHT", SBT, YOf(Quarter(2)) - 17, 18, Ink); Bars(g, SBT, YOf(Quarter(2)), 58, Ink); Text(g, "DETENT", SBT, YOf(Quarter(2)) + 19, 18, Ink);
+        Text(g, "UP", SBT, SB_Y1 - 16, 18, Ink); Bars(g, SBT, SB_Y1, 44, Ink);
 
         for (int e = 1; e <= 4; e++) Slot(g, X(e), IDLE_Y - TRAVEL - 20, IDLE_Y + 60, 18);
         foreach (int e in new[] { 1, 3 })
@@ -10375,18 +10555,18 @@ static class B747
         }
 
         // the fuel control switches under the levers
-        A380.Line(g, Ink, 1.5f, 1322, 859, 1460, 859); A380.Line(g, Ink, 1.5f, 1602, 859, 1728, 859);
-        Text(g, "FUEL CONTROL", 1531, 860, 15, Ink);
+        A380.Line(g, Ink, 1.5f, 1270, FUEL_Y - 49, 1426, FUEL_Y - 49); A380.Line(g, Ink, 1.5f, 1568, FUEL_Y - 49, 1724, FUEL_Y - 49);
+        Text(g, "FUEL CONTROL", 1497, FUEL_Y - 48, 15, Ink);
         for (int e = 1; e <= 4; e++)
         {
             float x = FuelX(e);
             using (SolidBrush b = new SolidBrush(Well)) g.FillEllipse(b, x - 18, FUEL_Y - 12, 36, 36);
             using (Pen ring = new Pen(Ink, 3)) g.DrawEllipse(ring, x - 18, FUEL_Y - 12, 36, 36);
-            Text(g, e.ToString(), x - 28, 890, 14, Ink);
+            Text(g, e.ToString(), x - 28, FUEL_Y - 18, 14, Ink);
         }
 
         // the flap gate: steel with a step at each position
-        Text(g, "FLAPS", 1862, 362, 18, Ink);
+        Text(g, "FLAPS", 1862, 356, 18, Ink);
         using (GraphicsPath p = new GraphicsPath())
         {
             List<PointF> q = new List<PointF> { new PointF(1756, FlapY[0] - 26), new PointF(1790, FlapY[0] - 26) };
@@ -10478,7 +10658,7 @@ static class B747
     {
         GraphicsState st = g.Save();
         g.TranslateTransform(TX, TY);
-        g.RotateTransform(KnobDir * 28);
+        g.RotateTransform(Rudder.Shows * 28);
         using (GraphicsPath p = new GraphicsPath())
         {
             p.AddEllipse(-TR, -TR, 2 * TR, 2 * TR);
@@ -10499,8 +10679,8 @@ static class B747
         {
             bool run = Run(e);
             float x = FuelX(e), y = run ? FUEL_Y - 10 : FUEL_Y + 10;
-            Text(g, "RUN", x + 36, 890, 13, run ? Green : Ink);
-            Text(g, "CUTOFF", x + 47, 926, 13, run ? Ink : Amber);
+            Text(g, "RUN", x + 36, FUEL_Y - 18, 13, run ? Green : Ink);
+            Text(g, "CUTOFF", x + 47, FUEL_Y + 18, 13, run ? Ink : Amber);
             A380.Line(g, Color.FromArgb(70, 70, 74), 10, x, FUEL_Y + 6, x, y);
             using (GraphicsPath p = new GraphicsPath())
             {
@@ -10548,15 +10728,18 @@ static class B747
         at = Seat;
         for (int i = 0; i < 3; i++) Text(g, SeatNames[i], SeatAt[i].X, SeatAt[i].Y, 14, i == at || hot == Part.Seat && hotE == i + 1 ? Cyan : Ink);
         Pointer(g, SX, SY, SR, SeatAngle[at], hot == Part.Seat && hotE == 0);
-        float tx = TC + (float)Trim * TU;
-        using (SolidBrush w = new SolidBrush(Color.White)) g.FillPolygon(w, new[] { new PointF(tx, 1022), new PointF(tx - 9, 1040), new PointF(tx + 9, 1040) });
+        float tx = TC + (float)Rudder.Units * TU;
+        using (SolidBrush w = new SolidBrush(Color.White)) g.FillPolygon(w, new[] { new PointF(tx, 909), new PointF(tx - 9, 927), new PointF(tx + 9, 927) });
         if (hot == Part.TrimZero) A380.Box(g, TrimScale, 4, Color.Transparent, Cyan, 2);
         TrimKnob(g, hot == Part.Trim);
+        DrawTcas(g, hot, hotE);
+        DrawRoll(g, hot);
+        DrawYoke(g, hot, hotE);
 
         // the parking brake: a silver handle, wide at the top; pulled down when set
         y = ParkY;
         bool parked = Parked;
-        Text(g, parked ? "SET" : "OFF", 1150, 1051, 16, parked ? Amber : Cyan);
+        Text(g, parked ? "SET" : "OFF", 1150, 939, 16, parked ? Amber : Cyan);
         using (GraphicsPath p = new GraphicsPath())
         {
             p.AddArc(PX - 17, y - 32, 34, 34, 180, 180);
@@ -10570,18 +10753,19 @@ static class B747
 
         // the radio
         Color lit = Color.FromArgb(255, 150, 60);
-        G1000.Text(g, "VHF" + Sides[Radio - 1], 1212, ACT_Y, 32, lit, "Consolas", FontStyle.Bold);
+        G1000.Text(g, "VHF" + Sides[Radio - 1], 1322, ACT_Y, 32, lit, "Consolas", FontStyle.Bold);
         G1000.Text(g, Freq("COM_" + Radio), FX, ACT_Y, 38, lit, "Consolas", FontStyle.Bold);
-        if (Typed != null) A380.Box(g, new RectangleF(FX - 86, STBY_Y - 20, 172, 40), 4, Color.Transparent, Bad ? Color.Red : Cyan, 2);
-        G1000.Text(g, Typed != null ? TypedText : Freq("STBY_" + Radio), FX, STBY_Y, 38, Typed == null ? lit : Bad ? Color.Red : Cyan, "Consolas", FontStyle.Bold);
-        if (Typed == null && hot == Part.TypeIn) A380.Line(g, Cyan, 2.5f, FX - 72, 251, FX + 72, 251);
-        if (Typed == null && hot == Part.Tune) A380.Line(g, Cyan, 2.5f, hotE == 1 ? FX - 72 : FX + 11, 251, hotE == 1 ? FX - 11 : FX + 72, 251);
+        bool typing = Typed != null && !TypedCode;
+        if (typing) A380.Box(g, new RectangleF(FX - 86, STBY_Y - 20, 172, 40), 4, Color.Transparent, Bad ? Color.Red : Cyan, 2);
+        G1000.Text(g, typing ? TypedText : Freq("STBY_" + Radio), FX, STBY_Y, 38, !typing ? lit : Bad ? Color.Red : Cyan, "Consolas", FontStyle.Bold);
+        if (!typing && hot == Part.TypeIn) A380.Line(g, Cyan, 2.5f, FX - 72, 251, FX + 72, 251);
+        if (!typing && hot == Part.Tune) A380.Line(g, Cyan, 2.5f, hotE == 1 ? FX - 72 : FX + 11, 251, hotE == 1 ? FX - 11 : FX + 72, 251);
         Key(g, SwapKey, hot == Part.Swap);
-        A380.Line(g, Ink, 2.5f, 1117, 199, 1117, 223);
-        A380.Line(g, Ink, 2.5f, 1111, 205, 1117, 198); A380.Line(g, Ink, 2.5f, 1123, 205, 1117, 198);
-        A380.Line(g, Ink, 2.5f, 1111, 217, 1117, 224); A380.Line(g, Ink, 2.5f, 1123, 217, 1117, 224);
+        A380.Line(g, Ink, 2.5f, 1246, 199, 1246, 223);
+        A380.Line(g, Ink, 2.5f, 1240, 205, 1246, 198); A380.Line(g, Ink, 2.5f, 1252, 205, 1246, 198);
+        A380.Line(g, Ink, 2.5f, 1240, 217, 1246, 224); A380.Line(g, Ink, 2.5f, 1252, 217, 1246, 224);
         Key(g, VhfKey, hot == Part.Vhf && hotE == 0);
-        Text(g, "VHF", VhfKey.X + 35, VhfKey.Y + 19, 16, Ink);
+        Text(g, "VHF", VhfKey.X + 26, VhfKey.Y + 19, 16, Ink);
         for (int n = 1; n <= 3; n++)
         {
             float x = LED_X + (n - 1) * LED_DX;
@@ -10590,9 +10774,115 @@ static class B747
             bool mic = N("MIC_" + n) > 0.5;
             RectangleF r = MicKey(n);
             Key(g, r, hot == Part.Mic && hotE == n);
-            Text(g, "VHF " + Sides[n - 1], r.X + 37, r.Y + 14, 15, mic ? Green : Ink);
-            A380.Box(g, new RectangleF(r.X + 18, r.Bottom - 10, 38, 5), 2, mic ? Green : Color.FromArgb(24, 30, 22), Color.FromArgb(10, 10, 10), 1);
+            Text(g, "VHF " + Sides[n - 1], r.X + 26, r.Y + 14, 13, mic ? Green : Ink);
+            A380.Box(g, new RectangleF(r.X + 10, r.Bottom - 10, 32, 5), 2, mic ? Green : Color.FromArgb(24, 30, 22), Color.FromArgb(10, 10, 10), 1);
         }
+    }
+
+    // the airspace selector, the squawk, the transponder's mode
+    static void DrawTcas(Graphics g, Part hot, int hotE)
+    {
+        int at = Airspace;
+        for (int i = 0; i < 3; i++) Text(g, AirNames[i], AirAt[i].X, AirAt[i].Y, 14, i == at || hot == Part.Airspace && hotE == i + 1 ? Cyan : Ink);
+        Pointer(g, TAX, TAY, TAR, SeatAngle[at], hot == Part.Airspace && hotE == 0);
+        at = Mode;
+        for (int i = 0; i < 5; i++)
+        {
+            string[] t = ModeNames[i].Split('|');
+            for (int j = 0; j < t.Length; j++) Text(g, t[j], ModeAt[i].X, ModeAt[i].Y + 14 * j, 13, i == at || hot == Part.Mode && hotE == i + 1 ? Cyan : Ink);
+        }
+        Pointer(g, MX, MY, MR, ModeAngle[at], hot == Part.Mode && hotE == 0);
+        bool typing = Typed != null && TypedCode;
+        float x = CodeWindow.X + CodeWindow.Width / 2, y = CodeWindow.Y + CodeWindow.Height / 2;
+        if (typing) A380.Box(g, new RectangleF(x - 58, y - 25, 116, 50), 4, Color.Transparent, Bad ? Color.Red : Cyan, 2);
+        G1000.Text(g, typing ? Typed.PadRight(4, '_') : ((int)Math.Round(N("CODE"))).ToString("0000"), x, y, 46, !typing ? Color.FromArgb(255, 150, 60) : Bad ? Color.Red : Cyan, "Consolas", FontStyle.Bold);
+        if (!typing && hot == Part.Code) A380.Line(g, Cyan, 2.5f, x - 52, y + 25, x + 52, y + 25);
+    }
+
+    // the yoke's switch: a pair of ribbed thumb pads that slide up or down in their well with the finger and spring back to the
+    // middle; arrows in the well behind them, and the name of the way it trims, light up. The disengage button sinks into a lit
+    // ring; its name is green while the autopilot is on, amber while the warning that it went off can be cancelled
+    static void DrawYoke(Graphics g, Part hot, int hotE)
+    {
+        int dir = StabShows;
+        RectangleF r = StabBox;
+        float cx = r.X + r.Width / 2, mid = r.Y + r.Height / 2;
+        Text(g, "NOSE DN", cx, 190, dir < 0 ? 13 : 12, dir < 0 ? Cyan : Ink);
+        Text(g, "NOSE UP", cx, 299, dir > 0 ? 13 : 12, dir > 0 ? Cyan : Ink);
+        A380.Box(g, r, 8, Color.FromArgb(6, 6, 7), Color.FromArgb(58, 56, 56), 1.5f);
+        const float half = 20;               // of the pads' height
+        float y = mid + stabAt * (r.Height / 2 - half - 3);
+        // the arrows at the ends of the well; moved, those behind the pads point the way it went
+        for (int way = -1; way <= 1; way += 2)
+        {
+            if (dir == way) continue;
+            Color c0 = dir == 0 && hot == Part.Stab && hotE == (way < 0 ? 1 : 2) ? Cyan : Color.FromArgb(120, 118, 112);
+            if (dir == 0) Arrow(g, cx, mid + way * 33, way, c0);
+            else for (int i = 0; i < 2; i++) Arrow(g, cx, mid + way * (15 + 16 * i), dir, Cyan);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            RectangleF pad = new RectangleF(r.X + 4 + i * 19.5f, y - half, 18.5f, 2 * half);
+            using (GraphicsPath p = A380.Round(pad, 4))
+            {
+                Blend(g, p, 0, y - half - 1, 0, y + half + 1, Color.FromArgb(168, 167, 168), Color.FromArgb(104, 103, 105), Color.FromArgb(52, 51, 53));
+                Outline(g, p, dir != 0, Color.FromArgb(8, 8, 9));
+            }
+            for (int k = -2; k <= 2; k++)
+            {
+                A380.Line(g, Color.FromArgb(34, 34, 36), 2, pad.X + 3.5f, y + k * 7, pad.Right - 3.5f, y + k * 7);
+                A380.Line(g, Color.FromArgb(196, 195, 196), 1, pad.X + 3.5f, y + k * 7 + 1.7f, pad.Right - 3.5f, y + k * 7 + 1.7f);
+            }
+        }
+        Text(g, StabUnits.ToString("0.0", CultureInfo.InvariantCulture), cx, 316, 17, dir != 0 ? Color.White : Cyan);
+        bool warn = N("AP_WARN") > 0.5;
+        Color c = N("AP") > 0.5 ? Green : warn ? Amber : Ink;
+        Text(g, "A/P", DX, 206, 13, c); Text(g, "DISENG", DX, 221, 13, c);
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            p.AddEllipse(DX - DR, DY - DR, 2 * DR, 2 * DR);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(6, 6, 7))) g.FillPath(b, p);
+            using (Pen e = new Pen(apLook ? Amber : hot == Part.Disengage ? Cyan : Color.FromArgb(70, 68, 68), apLook ? 4 : hot == Part.Disengage ? 2.5f : 1.2f)) g.DrawPath(e, p);
+        }
+        // its cap: standing out over the collar, or down in it
+        float cap = apLook ? DR - 9 : DR - 5, cy = apLook ? DY + 2 : DY - 1;
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            p.AddEllipse(DX - cap, cy - cap, 2 * cap, 2 * cap);
+            if (apLook) Blend(g, p, 0, cy - cap - 1, 0, cy + cap + 1, Color.FromArgb(8, 8, 9), Color.FromArgb(40, 40, 42));
+            else Blend(g, p, 0, cy - cap - 1, 0, cy + cap + 1, Color.FromArgb(128, 127, 129), Color.FromArgb(66, 65, 67), Color.FromArgb(30, 30, 32));
+            Outline(g, p, false, Color.FromArgb(8, 8, 9));
+        }
+    }
+
+    // a small arrow head pointing up (-1) or down (1)
+    static void Arrow(Graphics g, float x, float y, int way, Color c)
+    {
+        A380.Line(g, c, 3, x - 8, y - way * 3, x, y + way * 4);
+        A380.Line(g, c, 3, x + 8, y - way * 3, x, y + way * 4);
+    }
+
+    static string RollText { get { double u = Math.Round(Math.Abs(Roll.Units), 1); return u < 0.1 ? "" : u.ToString("0.0", CultureInfo.InvariantCulture); } }
+    static float RollX { get { return Roll.Units < 0 ? RL : RD; } }
+    // the aileron trim: two small black switches in lit rings, turned together to the side that goes down
+    static void DrawRoll(Graphics g, Part hot)
+    {
+        foreach (float y in new[] { RY1, RY2 })
+        {
+            using (Pen ring = new Pen(Ink, 2.5f)) { g.DrawArc(ring, RX - RR - 4, y - RR - 4, 2 * RR + 8, 2 * RR + 8, 130, 100); g.DrawArc(ring, RX - RR - 4, y - RR - 4, 2 * RR + 8, 2 * RR + 8, -50, 100); }
+            GraphicsState st = g.Save();
+            g.TranslateTransform(RX, y);
+            g.RotateTransform(Roll.Shows * 35);
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddEllipse(-RR, -RR, 2 * RR, 2 * RR);
+                Blend(g, p, -RR - 1, 0, RR + 1, 0, Color.FromArgb(62, 61, 62), Color.FromArgb(24, 24, 26));
+                Outline(g, p, hot == Part.Roll, Color.FromArgb(8, 8, 9));
+            }
+            A380.Line(g, Color.White, 2.5f, 0, -RR + 2, 0, -1);
+            g.Restore(st);
+        }
+        if (RollText != "") Text(g, RollText, RollX, ROLL_Y, 17, hot == Part.RollZero ? Color.White : Cyan);
     }
 
     // what moves; hot / hotE: the control under the pointer or being operated
@@ -10604,7 +10894,7 @@ static class B747
 
         // the speed brake: a grey blade with its name down it
         Color arm = N("ARMED") > 0.5 ? Green : Ink;
-        Bars(g, 1164, YOf(ArmAt), 44, arm); Text(g, "ARM", 1164, YOf(ArmAt) + 18, 18, arm);
+        Bars(g, SBT, YOf(ArmAt), 44, arm); Text(g, "ARM", SBT, YOf(ArmAt) + 18, 18, arm);
         float y = BrakeY;
         using (GraphicsPath p = A380.Round(new RectangleF(SBX - 22, y - 66, 44, 132), 10))
         {
@@ -10631,7 +10921,7 @@ static class B747
         }
 
         A380.Box(g, SyncLamp, 5, Well, hot == Part.Sync ? Cyan : Edge, hot == Part.Sync ? 2 : 1.5f);
-        Text(g, "1-4", SyncLamp.X + SyncLamp.Width / 2, SyncLamp.Y + 14, 17, sync ? Green : Color.FromArgb(30, 74, 40));
+        foreach (int row in new[] { 0, 1 }) Text(g, row == 0 ? "THR" : "1-4", SyncLamp.X + SyncLamp.Width / 2, SyncLamp.Y + 11 + 15 * row, 14, sync ? Green : Color.FromArgb(30, 74, 40));
 
         for (int e = 1; e <= 4; e++)
         {
@@ -10644,8 +10934,8 @@ static class B747
             Spool(g, x, ry, REV_HW, REV_HH, hot == Part.Reverse && mine);
             using (GraphicsPath p = new GraphicsPath())
             {
-                p.AddPolygon(new[] { new PointF(x - 36, y), new PointF(x + 36, y), new PointF(x + 32, y + 62), new PointF(x + 24, y + 68), new PointF(x - 24, y + 68), new PointF(x - 32, y + 62) });
-                Blend(g, p, x - 37, 0, x + 37, 0, Color.FromArgb(14, 14, 15), Color.FromArgb(34, 34, 37), Color.FromArgb(14, 14, 15));
+                p.AddPolygon(new[] { new PointF(x - 45, y), new PointF(x + 45, y), new PointF(x + 41, y + 62), new PointF(x + 33, y + 68), new PointF(x - 33, y + 68), new PointF(x - 41, y + 62) });
+                Blend(g, p, x - 46, 0, x + 46, 0, Color.FromArgb(14, 14, 15), Color.FromArgb(34, 34, 37), Color.FromArgb(14, 14, 15));
                 Outline(g, p, false, BlackEdge);
             }
             Text(g, rev ? "REV" : v < 0.005 ? "IDLE" : Math.Round(v * 100) + "%", x, y + (rev ? 41 : 50), rev ? 14 : 18, rev ? Amber : Cyan);
@@ -10653,6 +10943,182 @@ static class B747
             Spool(g, x, y, HW, HH, hot == Part.Lever && mine);
             G1000.Text(g, e.ToString(), x, y, 28, Black, "Segoe Print", FontStyle.Bold);
         }
+    }
+}
+
+// Reverse by the buttons of a throttle quadrant, one for the left engines (1, 2) and one for the right (3, 4): full reverse
+// while a button is held, IDLE when it is let go. The panel reads them itself (winmm, which needs no focus), as the 747's
+// avionics know nothing of THROTTLE_REVERSE_THRUST_HOLD, what the sim's own setting for such a button sends: it cannot tell
+// left from right, and their levers do not come back from it. Should that setting still be there, what it does is undone: the
+// other side is kept out of reverse while one button is held, and both are brought back afterwards. The buttons are chosen in the panel's menu and kept in
+// MSFS_PAP.ini as b747.reverse = <vendor:product:button> of the left and of the right, with a comma between. With a TCA Boeing
+// quadrant and nothing chosen yet the panel asks for them by itself, once a start and on the ground.
+static class ReverseButtons
+{
+    [StructLayout(LayoutKind.Sequential)] struct JoyInfo { public int Size, Flags; public uint X, Y, Z, R, U, V, Buttons, Number, Pov, R1, R2; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct JoyCaps
+    {
+        public ushort Vendor, Product;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 19)] public uint[] Rest;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string RegKey;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Vxd;
+    }
+    [DllImport("winmm.dll")] static extern int joyGetPosEx(int id, ref JoyInfo i);
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int joyGetDevCapsW(IntPtr id, ref JoyCaps c, int size);
+
+    const string Key = "b747.reverse";
+    const int ScanEvery = 3000, SendEvery = 100, LearnFor = 30000, FreeFor = 2000;
+    const string Boeing = "044F:040A", Boeing34 = "044F:040B";
+    static readonly Dictionary<int, string> found = new Dictionary<int, string>();      // the controllers there are: vendor:product
+    static int scanned;
+    static bool everScanned;
+
+    // the buttons that are down, a bit each, by controller
+    static Dictionary<string, uint> Devices()
+    {
+        int now = Environment.TickCount;
+        if (!everScanned || unchecked(now - scanned) >= ScanEvery)
+        {
+            everScanned = true;
+            scanned = now;
+            found.Clear();
+            for (int id = 0; id < 16; id++)
+            {
+                JoyCaps c = new JoyCaps();
+                if (joyGetDevCapsW((IntPtr)id, ref c, Marshal.SizeOf(typeof(JoyCaps))) == 0) found[id] = c.Vendor.ToString("X4") + ":" + c.Product.ToString("X4");
+            }
+        }
+        Dictionary<string, uint> all = new Dictionary<string, uint>();
+        foreach (KeyValuePair<int, string> d in found)
+        {
+            JoyInfo i = new JoyInfo();
+            i.Size = Marshal.SizeOf(typeof(JoyInfo));
+            i.Flags = 0x80;                 // JOY_RETURNBUTTONS
+            if (joyGetPosEx(d.Key, ref i) != 0) continue;
+            uint b;
+            all.TryGetValue(d.Value, out b);
+            all[d.Value] = b | i.Buttons;
+        }
+        return all;
+    }
+    static Func<Dictionary<string, uint>> source = Devices;
+
+    static string[] chosen;                 // left, right; null when there are none
+    static readonly bool[] held = new bool[2];
+    static readonly int[] sentAt = new int[2];      // when it was last sent
+    static bool freeing, asked, decided;      // the levers are being brought back; the panel has asked; the ini has a word on it
+    static int freeSince, idleAt;
+    public static bool Set { get { return chosen != null; } }
+    public static void Load()
+    {
+        string v = Settings.Get(Key);
+        decided = v != null;
+        string[] n = v == null ? new string[0] : v.Split(',');
+        chosen = n.Length == 2 && n[0] != "" && n[1] != "" ? n : null;
+    }
+    public static void Clear() { LetGo(); chosen = null; decided = true; Settings.Set(Key, ""); }
+
+    // choosing them: 1 waits for the left button, 2 for the right, 0 not at all
+    public static int Learning;
+    static string first;
+    static bool justChosen;                 // the button just chosen is still down: it works from the next time on
+    static int learnAt;
+    static Dictionary<string, uint> before;
+    public static void Learn() { LetGo(); Learning = 1; first = null; before = null; learnAt = Environment.TickCount; }
+    public static void LearnStop() { Learning = 0; }
+
+    static bool Down(Dictionary<string, uint> all, string button)
+    {
+        int i = button.LastIndexOf(':'), n;
+        uint b;
+        return i > 0 && int.TryParse(button.Substring(i + 1), out n) && n >= 0 && n < 32 && all.TryGetValue(button.Substring(0, i), out b) && (b >> n & 1) != 0;
+    }
+
+    // every frame; true when the prompt is to be drawn otherwise
+    public static bool Tick(bool ready)
+    {
+        if (Learning == 0 && chosen == null)
+        {
+            if (decided || asked || !ready || B747.N("GROUND") < 0.5) return false;
+            Dictionary<string, uint> there = source();
+            if (!there.ContainsKey(Boeing) && !there.ContainsKey(Boeing34)) { asked = true; return false; }
+            asked = true;
+            Learn();
+            return true;
+        }
+        Dictionary<string, uint> all = source();
+        if (Learning > 0) return LearnTick(all);
+        int now = Environment.TickCount;
+        if (justChosen)
+        {
+            justChosen = Down(all, chosen[0]) || Down(all, chosen[1]);
+            if (!justChosen) { freeing = true; freeSince = now; }
+            return false;
+        }
+        for (int side = 0; side < 2; side++)
+        {
+            bool down = ready && Down(all, chosen[side]);
+            if (down && !held[side])
+            {
+                // as the levers themselves, only from IDLE
+                if (Lever(side) > 0.03) continue;
+                held[side] = true;
+                sentAt[side] = unchecked(now - SendEvery);
+            }
+            else if (!down && held[side]) { held[side] = false; Send(side, 0); freeing = true; freeSince = now; }
+            // again and again, as the quadrant's own axis at IDLE sends 0 when it trembles; not against a lever pushed forward
+            if (held[side] && Lever(side) <= 0.03 && unchecked(now - sentAt[side]) >= SendEvery) { sentAt[side] = now; Send(side, -B747.FullReverse); }
+        }
+        // a side without its button out of reverse, whatever put it there
+        if (freeing && !held[0] && !held[1] && unchecked(now - freeSince) >= FreeFor) freeing = false;
+        if (ready && (freeing || held[0] || held[1]) && unchecked(now - idleAt) >= SendEvery)
+            for (int side = 0; side < 2; side++) if (!held[side] && Lowest(side) < -0.005) { idleAt = now; Send(side, 0); }
+        return false;
+    }
+
+    static double Lever(int side) { return Math.Max(B747.Lever(side * 2 + 1), B747.Lever(side * 2 + 2)); }
+    static double Lowest(int side) { return Math.Min(B747.Lever(side * 2 + 1), B747.Lever(side * 2 + 2)); }
+    static void Send(int side, double raw) { for (int e = side * 2 + 1; e <= side * 2 + 2; e++) Sim.AppSend("THROTTLE" + e + "_SET", raw); }
+
+    // the panel closes, or the buttons are changed
+    public static void LetGo()
+    {
+        for (int side = 0; side < 2; side++) if (held[side]) { held[side] = false; Send(side, 0); }
+    }
+
+    static bool LearnTick(Dictionary<string, uint> all)
+    {
+        if (unchecked(Environment.TickCount - learnAt) > LearnFor) { Learning = 0; return true; }
+        string pressed = null;
+        if (before != null)
+            foreach (KeyValuePair<string, uint> d in all)
+            {
+                uint was;
+                if (!before.TryGetValue(d.Key, out was)) continue;      // just plugged in
+                uint fresh = d.Value & ~was;
+                for (int n = 0; n < 32 && pressed == null; n++) if ((fresh >> n & 1) != 0) pressed = d.Key + ":" + n;
+            }
+        before = all;
+        if (pressed == null) return false;
+        learnAt = Environment.TickCount;
+        if (Learning == 1) { first = pressed; Learning = 2; return true; }
+        chosen = new[] { first, pressed };
+        decided = true;
+        Settings.Set(Key, first + "," + pressed);
+        justChosen = true;
+        Learning = 0;
+        return true;
+    }
+
+    // the prompt over the panel while they are chosen
+    public static void Draw(Graphics g)
+    {
+        if (Learning == 0) return;
+        A380.Box(g, new RectangleF(1180, 450, 640, 150), 12, Color.FromArgb(244, 16, 18, 22), Color.FromArgb(0x20, 0xCE, 0xFF), 2.5f);
+        G1000.Text(g, Learning == 1 ? "왼쪽 리버스 버튼을 누르세요 (1, 2번 엔진)" : "오른쪽 리버스 버튼을 누르세요 (3, 4번 엔진)", 1500, 505, 27, Color.White, "Malgun Gothic", FontStyle.Bold);
+        G1000.Text(g, "Esc: 취소", 1500, 556, 19, Color.FromArgb(170, 178, 188), "Malgun Gothic", FontStyle.Regular);
     }
 }
 
@@ -10673,11 +11139,7 @@ class B747Form : PanelWindow
     bool moved;                          // it has been dragged since
     double sent;                         // the lever or speed brake position last asked for
     int flaps;                           // the flap position last asked for
-    int light;                           // a light switch's position last asked for; or the autobrake's, the seat belts', the gear lever's (1 DN), a fuel switch's (1 RUN), the parking brake's (1 set)
-    double trim;                         // the rudder trim last asked for, units
-    int trimAt, trimStep;                // when its knob was taken, and when it last moved the trim
-    int knobAt;                          // when the knob was last turned: let go KnobShown ms later
-    const int KnobShown = 350;
+    int light;                           // a light switch's position last asked for; or the autobrake's, the seat belts', the gear lever's (1 DN), a fuel switch's (1 RUN), the parking brake's (1 set), a TCAS knob's
     bool wasRun;                         // the fuel switch was at RUN at the first click
     int khz;                             // the standby frequency last asked for
     // the mouse wheel: the control, how far towards the next notch, when it last turned and moved, the way it is stopped
@@ -10703,6 +11165,11 @@ class B747Form : PanelWindow
         fullItem = new ToolStripMenuItem("전체 화면 (F11)", null, delegate { SetFullScreen(!fullScreen); });
         menu.Items.Add(fullItem);
         menu.Items.Add(new ToolStripMenuItem("팝업창 모두 풀기", null, delegate { popups.ReleaseAll(); }));
+        menu.Items.Add(new ToolStripMenuItem("리버스 버튼 지정...", null, delegate { ReverseButtons.Learn(); Activate(); Redraw(); }));
+        ToolStripMenuItem noButtons = new ToolStripMenuItem("리버스 버튼 지정 해제", null, delegate { ReverseButtons.Clear(); });
+        menu.Items.Add(noButtons);
+        menu.Opening += delegate { noButtons.Enabled = ReverseButtons.Set; };
+        ReverseButtons.Load();
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("기체 선택", null, delegate { BackToPicker(); }));
         menu.Items.Add(new ToolStripMenuItem("끝내기", null, delegate { Close(); }));
@@ -10714,15 +11181,9 @@ class B747Form : PanelWindow
         frame.Tick += delegate
         {
             if (Ready) B747.BeltTick();
-            // the rudder trim knob held
-            if (B747.TrimDir != 0)
-            {
-                int now = Environment.TickCount, held = unchecked(now - trimAt);
-                if (down != B747.Part.Trim && unchecked(now - knobAt) >= KnobShown) LetKnobGo();
-                else Sim.AppSend("B:HANDLING_RudderTrim_1", B747.TrimDir + 1);
-                // a unit a second; two after three seconds
-                if (down == B747.Part.Trim && held > 350 && unchecked(now - trimStep) >= (held < 3000 ? 95 : 45)) { trimStep = now; SetTrim(trim + B747.TrimDir * 0.1); }
-            }
+            if (ReverseButtons.Tick(Ready)) Redraw();
+            // the trims: held, or let go
+            if (B747.Rudder.Tick(down == B747.Part.Trim) | B747.Roll.Tick(down == B747.Part.Roll) | B747.StabTick(down == B747.Part.Stab) | B747.Looks()) Redraw();
             // a release that never came
             if (down != B747.Part.None && (MouseButtons & MouseButtons.Left) == 0 && ++lost > 6) Release();
             if (Ready != paintedReady || Feed.Connected != paintedConnected) Invalidate();
@@ -10747,7 +11208,11 @@ class B747Form : PanelWindow
         FormClosing += delegate
         {
             Release();
-            LetKnobGo();
+            ReverseButtons.LearnStop();
+            ReverseButtons.LetGo();
+            B747.Rudder.LetGo();
+            B747.Roll.LetGo();
+            B747.StabLetGo();
             B747.TypeStop();
             SaveSettings();
             if (ToPicker) popups.HandOver();
@@ -10763,6 +11228,7 @@ class B747Form : PanelWindow
                 e.Handled = e.SuppressKeyPress = true;
                 Redraw();
             }
+            else if (e.KeyCode == Keys.Escape && ReverseButtons.Learning > 0) { ReverseButtons.LearnStop(); e.Handled = true; Redraw(); }
             else if (e.KeyCode == Keys.F11) SetFullScreen(!fullScreen);
             else if (e.KeyCode == Keys.Escape && fullScreen) SetFullScreen(false);
         };
@@ -10831,6 +11297,7 @@ class B747Form : PanelWindow
         g.ScaleTransform(k, k);
         bool busy = down != B747.Part.None;
         B747.Draw(g, sync, busy ? down : hot, busy ? downE : hotE);
+        ReverseButtons.Draw(g);
         g.ResetTransform();
         paintedConnected = Feed.Connected;
         paintedReady = Ready;
@@ -10849,7 +11316,11 @@ class B747Form : PanelWindow
     {
         if (Math.Abs(v - sent) < 0.002) return;
         sent = v;
-        for (int i = 1; i <= 4; i++) if (sync || i == e) Sim.AppSend("THROTTLE" + i + "_SET", Math.Round(v * 16384));
+        SendThrust(e, v);
+    }
+    void SendThrust(int e, double v)
+    {
+        for (int i = 1; i <= 4; i++) if (sync || i == e) Sim.AppSend("THROTTLE" + i + "_SET", Math.Round(v * (v < 0 ? B747.FullReverse : 16384)));
     }
 
     // a reverse lever goes only with the levers it moves at IDLE
@@ -10918,31 +11389,13 @@ class B747Form : PanelWindow
         Sim.AppSend(to == 1 ? "FUELSYSTEM_VALVE_OPEN" : "FUELSYSTEM_VALVE_CLOSE", e + 4);
     }
 
-    // the rudder trim knob, the cockpit's with it
-    void TurnKnob(int dir)
+    // the TCAS panel's knobs, by the cockpit's, which set what goes with a position
+    void SetTcas(B747.Part part, int to)
     {
-        knobAt = Environment.TickCount;
-        if (dir == B747.TrimDir) return;
-        B747.TrimDir = dir;
-        for (int i = 0; i < 2; i++) Sim.AppSend("B:HANDLING_RudderTrim_1", dir + 1);      // the second starts its timer
-    }
-
-    void LetKnobGo()
-    {
-        if (B747.TrimDir == 0) return;
-        B747.TrimDir = 0;
-        Sim.AppSend("B:HANDLING_RudderTrim_1", 1);
-        Sim.AppSend("RUDDER_TRIM_SET_EX1", Math.Round(trim / 10 * 16384));
-        Redraw();
-    }
-
-    // in tenths of a unit
-    void SetTrim(double to)
-    {
-        to = Math.Max(-10, Math.Min(10, Math.Round(to, 1)));
-        if (Math.Abs(to - trim) < 0.001) return;
-        trim = to;
-        Sim.AppSend("RUDDER_TRIM_SET_EX1", Math.Round(to / 10 * 16384));
+        to = Math.Max(0, Math.Min(part == B747.Part.Mode ? 4 : 2, to));
+        if (to == light) return;
+        light = to;
+        Sim.AppSend(part == B747.Part.Mode ? "B:AIRLINER_ATC_Mode" : "B:AIRLINER_Atc_airspace_selector_knob", to);
     }
 
     void SetAuto(int to)
@@ -10973,9 +11426,12 @@ class B747Form : PanelWindow
         int e;
         B747.Part part = B747.At(p, out e);
         bool typing = B747.Typed != null;
-        if (typing && part == B747.Part.Swap) B747.TypeEnter();      // what is typed goes to standby first; the next click swaps
-        else if (typing && part != B747.Part.Tune && part != B747.Part.TypeIn) B747.TypeStop();
-        if (typing) Redraw();
+        if (typing)
+        {
+            if (!B747.TypedCode && part == B747.Part.Swap) B747.TypeEnter();      // what is typed goes to standby first; the next click swaps
+            else if (B747.TypedCode ? part != B747.Part.Code : part != B747.Part.Tune && part != B747.Part.TypeIn) { B747.TypeStop(); typing = false; }
+            Redraw();
+        }
         if (part == B747.Part.None) return;
         down = part; downE = e;
         lost = 0;
@@ -10995,19 +11451,21 @@ class B747Form : PanelWindow
             case B747.Part.AutoBrake: light = B747.AutoBrake; if (e > 0) SetAuto(e - 1); break;
             case B747.Part.Park: light = B747.Parked ? 1 : 0; break;
             case B747.Part.Seat: light = B747.Seat; if (e > 0) SetSeat(e - 1); break;
-            case B747.Part.Trim:
-                trim = B747.Trim;
-                trimAt = Environment.TickCount;
-                TurnKnob(e == 1 ? -1 : 1);
-                SetTrim(trim + B747.TrimDir * 0.1);
-                break;
-            case B747.Part.TrimZero: trim = B747.Trim; SetTrim(0); break;
+            case B747.Part.Trim: B747.Rudder.Take(e == 1 ? -1 : 1); break;
+            case B747.Part.TrimZero: B747.Rudder.Zero(); break;
+            case B747.Part.Roll: B747.Roll.Take(e == 1 ? -1 : 1); break;
+            case B747.Part.RollZero: B747.Roll.Zero(); break;
+            case B747.Part.Stab: B747.StabTurn(e == 1 ? -1 : 1); break;
+            case B747.Part.Disengage: B747.DisengagePress(); Sim.AppSend("AUTOPILOT_OFF", 0); break;
+            case B747.Part.Airspace: light = B747.Airspace; if (e > 0) SetTcas(part, e - 1); break;
+            case B747.Part.Mode: light = B747.Mode; if (e > 0) SetTcas(part, e - 1); break;
+            case B747.Part.Code: if (!typing) B747.TypeStart(true); break;
             case B747.Part.Fuel:
                 light = B747.Run(e) ? 1 : 0;
                 if (m.Clicks >= 2) { if (wasRun) SetFuel(e, 0); wasRun = false; }
                 else { wasRun = light == 1; SetFuel(e, 1); }
                 break;
-            case B747.Part.Tune: case B747.Part.TypeIn: if (!typing) B747.Typed = ""; break;
+            case B747.Part.Tune: case B747.Part.TypeIn: if (!typing) B747.TypeStart(false); break;
             case B747.Part.Swap: if (!typing) Sim.AppSend(B747.Radio == 1 ? "COM_STBY_RADIO_SWAP" : "COM" + B747.Radio + "_RADIO_SWAP", 0); break;
             case B747.Part.Vhf: B747.Radio = e > 0 ? e : B747.Radio % 3 + 1; break;
             case B747.Part.Mic: Sim.AppSend("PILOT_TRANSMITTER_SET", e - 1); break;
@@ -11022,14 +11480,32 @@ class B747Form : PanelWindow
         {
             if (!leftDown) { Release(); return; }     // the release was missed
             lost = 0;
-            if (down == B747.Part.AutoBrake || down == B747.Part.Seat)
+            if (down == B747.Part.AutoBrake || down == B747.Part.Seat || down == B747.Part.Airspace || down == B747.Part.Mode)
             {
                 // the knob: a position every 20 px to the side
-                if (downE == 0 && Math.Abs(p.X - takenX) >= 20) 
+                if (downE == 0 && Math.Abs(p.X - takenX) >= 20)
                 {
-                    if (down == B747.Part.Seat) SetSeat(light + Math.Sign(p.X - takenX)); else SetAuto(light + Math.Sign(p.X - takenX));
+                    int to = light + Math.Sign(p.X - takenX);
+                    if (down == B747.Part.Seat) SetSeat(to); else if (down == B747.Part.AutoBrake) SetAuto(to); else SetTcas(down, to);
                     takenX = p.X;
                 }
+                return;
+            }
+            // a trim held: turned the other way when the pointer goes back
+            if (down == B747.Part.Trim || down == B747.Part.Roll || down == B747.Part.Stab)
+            {
+                bool stab = down == B747.Part.Stab;
+                float at = stab ? p.Y : p.X, far = stab ? takenY : takenX;
+                int dir = downE == 1 ? -1 : 1;
+                if ((at - far) * dir > 0) far = at;
+                else if ((far - at) * dir >= 10)
+                {
+                    far = at;
+                    downE = 3 - downE;
+                    if (stab) B747.StabTurn(-dir); else (down == B747.Part.Trim ? B747.Rudder : B747.Roll).Turn(-dir);
+                    Redraw();
+                }
+                if (stab) takenY = far; else takenX = far;
                 return;
             }
             if (Math.Abs(p.Y - takenY) > 2) moved = true;     // from now on it follows, back to where it was too
@@ -11066,13 +11542,17 @@ class B747Form : PanelWindow
         // a click on a light switch: to its other position, BEACON one towards where it was clicked
         if (down == B747.Part.Light && !moved) SetLight(downE, B747.Lights[downE - 1].Three ? light + (clickUp ? -1 : 1) : 1 - light);
         if (down == B747.Part.Park && !moved) SetPark(1 - light);
+        // out of reverse: by a click, or dragged back, which is sent once more in case the last one was lost
+        if (down == B747.Part.Reverse && B747.Lever(downE) < -0.005 && (!moved || sent == 0)) { sent = 0; SendThrust(downE, 0); }
         Release();
     }
 
     void Release()
     {
         if (down == B747.Part.None) return;
-        if (down == B747.Part.Trim) knobAt = unchecked(Environment.TickCount - (Environment.TickCount - trimAt > KnobShown ? KnobShown : 0));      // held: let go at once
+        B747.DisengageUp();
+        if (down == B747.Part.Trim) B747.Rudder.Released();
+        if (down == B747.Part.Roll) B747.Roll.Released();
         down = B747.Part.None;
         downE = 0;
         Capture = false;
@@ -11104,7 +11584,10 @@ class B747Form : PanelWindow
             else if (part == B747.Part.AutoBrake) light = B747.AutoBrake;
             else if (part == B747.Part.Seat) light = B747.Seat;
             else if (part == B747.Part.Park) light = B747.Parked ? 1 : 0;
-            else if (part == B747.Part.Trim) trim = B747.Trim;
+            else if (part == B747.Part.Trim) B747.Rudder.Start();
+            else if (part == B747.Part.Roll) B747.Roll.Start();
+            else if (part == B747.Part.Airspace) light = B747.Airspace;
+            else if (part == B747.Part.Mode) light = B747.Mode;
             else if (part == B747.Part.Tune) khz = B747.Standby;
             since = WheelKeep;
             wheelMoved = unchecked(now - 1000);
@@ -11136,7 +11619,8 @@ class B747Form : PanelWindow
             B747.SetStandby(khz);
             return;
         }
-        if (part == B747.Part.Trim) { TurnKnob(n < 0 ? -1 : 1); SetTrim(trim + n * 0.2); return; }
+        if (part == B747.Part.Stab) { B747.StabTurn(-d); return; }      // up is the switch's upper half, nose down
+        if (part == B747.Part.Trim || part == B747.Part.Roll) { (part == B747.Part.Trim ? B747.Rudder : B747.Roll).Nudge(d, Math.Abs(n) * 0.2); return; }
         // few positions: one per 150 ms; up is towards the top, DN, flaps 0 and a light's OFF
         if (unchecked(now - wheelMoved) < 150) return;
         wheelMoved = now;
@@ -11145,6 +11629,7 @@ class B747Form : PanelWindow
         if (part == B747.Part.Gear) { SetGear(d > 0 ? 0 : 1); return; }
         if (part == B747.Part.AutoBrake) { SetAuto(light + d); return; }
         if (part == B747.Part.Seat) { SetSeat(light + d); return; }
+        if (part == B747.Part.Airspace || part == B747.Part.Mode) { SetTcas(part, light + d); return; }
         if (part == B747.Part.Park) { SetPark(d > 0 ? 0 : 1); return; }
         double[] stops = { 0, B747.ArmAt, B747.Quarter(1), B747.Quarter(2), B747.Quarter(3), B747.Up };
         if (d < 0) { foreach (double s in stops) if (s > sent + 60) { SetBrake(s); return; } }
